@@ -124,6 +124,17 @@ void main() {
       expect(filtro.presets.single.nome, 'energia');
     });
 
+    test('"todas" guardado antes de escuta e ia continua sendo todas', () async {
+      SharedPreferences.setMockInitialValues({
+        'filtro_fontes': ['sistema', 'bateria', 'gps', 'motores', 'wifi'],
+      });
+      final filtro = FiltroStore.instance;
+      await _lerDeNovo(filtro);
+
+      expect(filtro.todasAsFontes, isTrue);
+      expect(filtro.fonteMarcada(Fonte.ia), isTrue);
+    });
+
     test('valor guardado que não faz mais sentido vira o padrão', () async {
       SharedPreferences.setMockInitialValues({
         'filtro_fontes': ['lidar'],

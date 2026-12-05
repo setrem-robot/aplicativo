@@ -67,6 +67,26 @@ void main() {
       final linha = resumirEvento(evento('sistema', {'uptime_s': 10}));
       expect(linha, contains('uptime_s'));
     });
+
+    test('escuta diz se era com a Atlas, sem o texto', () {
+      expect(
+        resumirEvento(evento('escuta', {'aceita': true, 'palavras': 5, 'ms': 412})),
+        'com a Atlas · 5 palavras · 412 ms',
+      );
+      expect(resumirEvento(evento('escuta', {'aceita': false})), startsWith('ignorada'));
+    });
+
+    test('ia mostra modelo e tempos, ou a falha', () {
+      expect(
+        resumirEvento(evento('ia', {'modelo': 'atlas-qwen-r2', 'ate_falar_s': 2.5, 'resposta_s': 4.0})),
+        'atlas-qwen-r2 · falou em 2.5 s · total 4.0 s',
+      );
+      expect(
+        resumirEvento(evento('ia', {'modelo': 'resposta pronta', 'ate_falar_s': null, 'resposta_s': 0.3})),
+        'resposta pronta · total 0.3 s',
+      );
+      expect(resumirEvento(evento('ia', {'erro': 'llm', 'modelo': 'm'})), 'falhou (llm) · m');
+    });
   });
 
   test('instanteCompleto mostra os milissegundos só quando pedido', () {

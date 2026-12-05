@@ -214,6 +214,15 @@ String resumirEvento(EventoTelemetria evento) {
       final throttled = dados['throttled'];
       if (throttled is Map && throttled['ok'] == false) partes.add('throttled!');
       return partes.isEmpty ? jsonBonito(dados) : partes.join(' · ');
+    case 'escuta':
+      final quem = dados['aceita'] == true ? 'com a Atlas' : 'ignorada';
+      return '$quem · ${dados['palavras'] ?? '?'} palavras · ${dados['ms'] ?? '?'} ms';
+    case 'ia':
+      if (dados['erro'] != null) return 'falhou (${dados['erro']}) · ${dados['modelo'] ?? '?'}';
+      final falar = dados['ate_falar_s'];
+      return '${dados['modelo'] ?? '?'} · '
+          '${falar == null ? '' : 'falou em $falar s · '}'
+          'total ${dados['resposta_s'] ?? '?'} s';
     default:
       return jsonBonito(dados);
   }

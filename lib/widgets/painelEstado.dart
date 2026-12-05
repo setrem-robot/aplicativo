@@ -5,7 +5,7 @@ import '../models/filtro.dart';
 import '../models/telemetria.dart';
 import 'frescor.dart';
 
-/// O estado do robô agora: bateria, posição, motores e rede.
+/// O estado do robô agora: saúde do Pi, bateria, posição, motores, rede, e a conversa (escuta e IA).
 ///
 /// A regra desta tela é que **nenhum número aparece sem a idade dele**. Um
 /// painel que mostra "bateria 83%" com a mesma cara para um dado de agora e
@@ -60,6 +60,8 @@ class _PainelEstadoState extends State<PainelEstado>
       if (fontes.contains(Fonte.gps)) _CartaoPosicao(leitura: estado.gps),
       if (fontes.contains(Fonte.motores)) _CartaoMotores(leitura: estado.motores),
       if (fontes.contains(Fonte.wifi)) _CartaoRede(leitura: estado.wifi),
+      if (fontes.contains(Fonte.escuta)) _CartaoEscuta(leitura: estado.escuta),
+      if (fontes.contains(Fonte.ia)) _CartaoIa(leitura: estado.ia),
     ];
 
     return ListView.separated(
@@ -301,7 +303,7 @@ class _Cabecalho extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Os quatro cartões
+// Os cartões do corpo
 // ---------------------------------------------------------------------------
 
 class _CartaoBateria extends StatelessWidget {
@@ -973,6 +975,125 @@ class _CartaoRede extends StatelessWidget {
                   Text(atual.texto('ip'), style: AppText.meta),
               ],
             ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// A conversa: escuta (Vosk) e IA
+// ---------------------------------------------------------------------------
+
+/// A última frase que o robô ouviu: quanto o Vosk levou e se era com ele.
+class _CartaoEscuta extends StatelessWidget {
+  const _CartaoEscuta({required this.leitura});
+
+  final LeituraAtual? leitura;
+
+  @override
+  Widget build(BuildContext context) {
+    final atual = leitura;
+    final ms = atual?.numero('ms');
+    final comEla = atual?.dados['aceita'] == true;
+
+    return _Cartao(
+      titulo: 'ESCUTA',
+      icone: Icons.mic_rounded,
+      leitura: atual,
+      child: ms == null
+          ? const _SemLeitura(oQueFalta: 'o robô ainda não ouviu ninguém')
+          : _LinhaConversa(
+              valor: ms,
+              unidade: 'ms',
+              cor: AppColors.fonte('escuta'),
+              direita: comEla ? 'com a Atlas' : 'conversa da sala',
+              corDireita: comEla ? AppColors.texto : AppColors.textoFraco,
+              rodape: '${atual!.texto('modelo')} · '
+                  '${atual.numero('palavras')?.toStringAsFixed(0) ?? '?'} palavras',
+            ),
+    );
+  }
+}
+
+/// A última resposta: em quanto tempo a Atlas começou a falar, e quem pensou.
+class _CartaoIa extends StatelessWidget {
+  const _CartaoIa({required this.leitura});
+
+  final LeituraAtual? leitura;
+
+  @override
+  Widget build(BuildContext context) {
+    final atual = leitura;
+    final erro = atual?.texto('erro') ?? '';
+    final falar = atual?.numero('ate_falar_s') ?? atual?.numero('resposta_s');
+    final origem = switch (atual?.texto('origem')) {
+      'pi' => 'no Pi',
+      'pc' => 'no PC',
+      _ => '',
+    };
+
+    return _Cartao(
+      titulo: 'IA',
+      icone: Icons.psychology_rounded,
+      leitura: atual,
+      child: atual == null
+          ? const _SemLeitura(oQueFalta: 'nenhuma resposta da IA chegou ainda')
+          : erro.isNotEmpty || falar == null
+              ? Text(
+                  'a última resposta falhou ($erro)',
+                  style: AppText.valorMedio.copyWith(color: AppColors.danger),
+                )
+              : _LinhaConversa(
+                  valor: falar,
+                  casas: 1,
+                  unidade: 's até falar',
+                  cor: AppColors.fonte('ia'),
+                  direita: 'total ${atual.numero('resposta_s')?.toStringAsFixed(1) ?? '?'} s',
+                  corDireita: AppColors.textoFraco,
+                  rodape: [atual.texto('modelo'), origem].where((p) => p.isNotEmpty).join(' · '),
+                ),
+    );
+  }
+}
+
+/// Número grande à esquerda, um complemento à direita, o modelo embaixo.
+class _LinhaConversa extends StatelessWidget {
+  const _LinhaConversa({
+    required this.valor,
+    required this.unidade,
+    required this.cor,
+    required this.direita,
+    required this.corDireita,
+    required this.rodape,
+    this.casas = 0,
+  });
+
+  final double valor;
+  final int casas;
+  final String unidade;
+  final Color cor;
+  final String direita;
+  final Color corDireita;
+  final String rodape;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            ValorAnimado(valor: valor, casas: casas, estilo: AppText.valor.copyWith(color: cor)),
+            const SizedBox(width: 4),
+            Text(unidade, style: AppText.unidade),
+            const Spacer(),
+            Text(direita, style: AppText.valorMedio.copyWith(color: corDireita, fontSize: 15)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(rodape, style: AppText.meta),
+      ],
     );
   }
 }

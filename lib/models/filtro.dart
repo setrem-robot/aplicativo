@@ -21,7 +21,9 @@ enum Fonte {
   bateria('bateria', 'Bateria'),
   gps('gps', 'GPS'),
   motores('motores', 'Motores'),
-  wifi('wifi', 'Rede');
+  wifi('wifi', 'Rede'),
+  escuta('escuta', 'Escuta'),
+  ia('ia', 'IA');
 
   const Fonte(this.tipo, this.rotulo);
 
@@ -95,6 +97,11 @@ class Grandeza {
     Grandeza(rotulo: 'Tensão', fonte: Fonte.bateria, campo: 'tensao_v', unidade: 'V'),
     Grandeza(rotulo: 'Velocidade', fonte: Fonte.gps, campo: 'velocidade_kmh', unidade: 'km/h', minimo: 0),
     Grandeza(rotulo: 'Satélites', fonte: Fonte.gps, campo: 'satelites', unidade: '', minimo: 0),
+    // A conversa: o que a apresentação do robô mais mostra, e o que mais muda
+    // entre o modelo do Pi e o do PC.
+    Grandeza(rotulo: 'Até falar', fonte: Fonte.ia, campo: 'ate_falar_s', unidade: 's', minimo: 0),
+    Grandeza(rotulo: 'Resposta', fonte: Fonte.ia, campo: 'resposta_s', unidade: 's', minimo: 0),
+    Grandeza(rotulo: 'Transcrição', fonte: Fonte.escuta, campo: 'ms', unidade: 'ms', minimo: 0),
   ];
 }
 
