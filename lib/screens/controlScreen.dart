@@ -108,7 +108,7 @@ class _TopBar extends StatelessWidget {
                 children: [
                   _StatusDot(connected: connected),
                   const SizedBox(width: 5),
-                  // AnimatedDefaultTextStyle: a cor viaja de verde a vermelho
+                  // AnimatedDefaultTextStyle: a cor viaja de ciano a vermelho
                   // quando a conexao cai, em vez de trocar num quadro so.
                   AnimatedDefaultTextStyle(
                     duration: AppDurations.swap,
@@ -348,7 +348,7 @@ class _CommandLegend extends StatelessWidget {
 /// O pontinho ao lado de "Conectado".
 ///
 /// Quando conectado ele respira devagar; caido, fica parado em vermelho. Um
-/// ponto que pulsa diz "o link esta vivo agora" -- um ponto verde parado
+/// ponto que pulsa diz "o link esta vivo agora" -- um ponto ciano parado
 /// poderia ser so uma tela congelada.
 class _StatusDot extends StatefulWidget {
   const _StatusDot({required this.connected});

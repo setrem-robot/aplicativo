@@ -33,7 +33,7 @@ class _AppCardState extends State<AppCard> {
     final highlighted = widget.borderColor != null;
 
     // AnimatedContainer, e nao Container: quando `borderColor` muda (o cartao
-    // do robo que voce acabou de tocar fica verde), a borda transita em vez
+    // do robo que voce acabou de tocar fica ciano), a borda transita em vez
     // de piscar de uma cor para a outra.
     final card = AnimatedContainer(
       duration: AppDurations.press,

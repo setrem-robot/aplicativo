@@ -10,7 +10,7 @@
 /// pubspec.yaml — ele só aparece se o plugin nativo não responder.
 library;
 
-const String kAppVersao = '1.2.9+16';
+const String kAppVersao = '1.2.10+17';
 
 /// Canal do build. `dev` enquanto o app está em desenvolvimento — é o que
 /// justifica o selo de versão à vista. Vira `estável` (ou some) quando for para
