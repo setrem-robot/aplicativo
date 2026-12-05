@@ -19,7 +19,9 @@ class AppColors {
   static const Color surfaceAlta = Color(0xFF192034);
 
   static const Color danger = Color(0xFFFF5A6E);
-  static const Color success = Color(0xFF3BE08A); // "conectado" -- estado, não marca
+  // "conectado" / dado recente -- estado, não marca. Ciano claro, e não verde:
+  // o app inteiro fala a cor dos olhos da Atlas; âmbar e vermelho bastam de alerta.
+  static const Color success = Color(0xFF46EBFF);
   static const Color atencao = Color(0xFFFFB84D);
 
   /// A cor do dado velho. Um cinza-ardósia frio, e não um branco fraco: o que
@@ -57,7 +59,7 @@ class AppColors {
   static const Map<String, Color> _fontes = {
     'sistema': Color(0xFFFF7A90), // o corpo do robô: calor, esforço
     'gps': Color(0xFF9FA8FF),
-    'bateria': Color(0xFF81C784),
+    'bateria': Color(0xFFFFE066),
     'motores': Color(0xFFFFB74D),
     'wifi': Color(0xFFBA68C8),
   };

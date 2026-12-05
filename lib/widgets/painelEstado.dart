@@ -14,7 +14,7 @@ import 'frescor.dart';
 ///
 /// Essa regra é o que dá forma ao visual daqui, e não só ao texto. Cada cartão
 /// pega a cor, o brilho e o pulso do [Frescor] da leitura dele: o que está
-/// chegando respira em verde, o que envelheceu recua para um cinza frio. Dá
+/// chegando respira em ciano, o que envelheceu recua para um cinza frio. Dá
 /// para ler o painel inteiro sem ler uma palavra.
 ///
 /// [fontes] diz quais cartões desenhar. É o mesmo filtro da aba de eventos:
@@ -357,7 +357,7 @@ class _CartaoBateria extends StatelessWidget {
     );
   }
 
-  /// Verde, âmbar, vermelho. Os cortes são os do robô: abaixo de 20% os
+  /// Ciano, âmbar, vermelho. Os cortes são os do robô: abaixo de 20% os
   /// motores de passo começam a falhar antes de a eletrônica desligar, então
   /// vermelho ali significa "recolha agora", não "vai desligar em breve".
   Color _corDaCarga(double percentual) {
@@ -682,7 +682,7 @@ class _CartaoSistema extends StatelessWidget {
 
 /// Um medidor compacto: rótulo, porcentagem e uma barrinha colorida.
 ///
-/// A cor conta a saturação de relance: verde folgado, âmbar apertado, vermelho
+/// A cor conta a saturação de relance: ciano folgado, âmbar apertado, vermelho
 /// no limite. Sem valor, mostra um traço em vez de zero — zero é um número que
 /// mente sobre um dado que não chegou.
 class _MiniMedidor extends StatelessWidget {
@@ -914,7 +914,7 @@ String? _redeTexto(Map<String, dynamic> rede) {
 
 double? _numeroMapa(Object? v) => v is num ? v.toDouble() : (v is String ? double.tryParse(v) : null);
 
-/// Verde folgado, âmbar apertado, vermelho no limite. Os cortes valem para CPU,
+/// Ciano folgado, âmbar apertado, vermelho no limite. Os cortes valem para CPU,
 /// memória e disco: acima de 85% de qualquer um deles o Pi começa a engasgar.
 Color _corPct(double pct) {
   if (pct >= 85) return AppColors.danger;

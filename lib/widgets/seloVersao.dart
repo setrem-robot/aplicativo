@@ -14,7 +14,7 @@ import '../services/atualizacao.dart';
 /// **É um carimbo que também responde uma pergunta.** As duas primeiras
 /// versões disto eram texto branco solto no canto: presente, mas feio, e sem
 /// dizer nada além do número. Esta é uma pílula miúda, no tom do fundo, com
-/// um ponto colorido na frente — e o ponto **é** o estado da atualização: verde
+/// um ponto colorido na frente — e o ponto **é** o estado da atualização: ciano
 /// quando o app está no patch mais novo, âmbar enquanto baixa, vermelho se a
 /// busca falhou, apagado num build sem Shorebird. Tocar abre a ficha do build
 /// inteira, com o botão de copiar para colar num relato de problema.
