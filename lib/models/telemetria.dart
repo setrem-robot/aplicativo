@@ -127,6 +127,11 @@ class EstadoRobo {
   LeituraAtual? get motores => itens['motores'];
   LeituraAtual? get wifi => itens['wifi'];
 
+  /// A última frase que o Vosk transcreveu e a última resposta da IA. Só
+  /// números e o nome do modelo: o texto falado não sai do robô.
+  LeituraAtual? get escuta => itens['escuta'];
+  LeituraAtual? get ia => itens['ia'];
+
   /// A saúde do próprio Raspberry Pi (temperatura, CPU, memória, disco, rede).
   /// É a única leitura sempre real: os outros tipos ainda podem vir semeados.
   LeituraAtual? get sistema => itens['sistema'];

@@ -62,6 +62,8 @@ class AppColors {
     'bateria': Color(0xFFFFE066),
     'motores': Color(0xFFFFB74D),
     'wifi': Color(0xFFBA68C8),
+    'escuta': Color(0xFFC5E1A5), // o ouvido
+    'ia': Color(0xFFF8BBD0), // a cabeça
   };
 }
 

@@ -170,9 +170,21 @@ class FiltroStore extends ChangeNotifier {
     return carregar();
   }
 
+  /// As fontes que existiam até a versão 1.2.10, antes de `escuta` e `ia`.
+  static const _fontesAte1210 = {
+    Fonte.sistema,
+    Fonte.bateria,
+    Fonte.gps,
+    Fonte.motores,
+    Fonte.wifi,
+  };
+
   static Set<Fonte> _lerFontes(List<String>? tipos) {
     if (tipos == null) return Fonte.todas;
     final fontes = {for (final t in tipos) if (Fonte.deTipo(t) != null) Fonte.deTipo(t)!};
+    // "Todas" guardado por uma versão com menos fontes continua sendo todas:
+    // sem isto, quem atualiza o app nunca veria as fontes novas.
+    if (fontes.containsAll(_fontesAte1210)) return Fonte.todas;
     return fontes.isEmpty ? Fonte.todas : Set.unmodifiable(fontes);
   }
 

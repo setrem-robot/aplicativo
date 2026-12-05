@@ -130,14 +130,24 @@ class _GraficoSerieState extends State<GraficoSerie> {
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 44,
-                      getTitlesWidget: (valor, meta) => Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: Text(
-                          valor.toStringAsFixed(0),
-                          style: const TextStyle(color: AppColors.textoApagado, fontSize: 10),
-                          textAlign: TextAlign.right,
-                        ),
-                      ),
+                      getTitlesWidget: (valor, meta) {
+                        // O fl_chart também rotula as pontas, fora do passo
+                        // ("66" colado no "65"); e com passo de 0,5 o rótulo
+                        // inteiro repetia "3, 3, 2, 2" no eixo de segundos.
+                        final passo = meta.appliedInterval;
+                        final razao = valor / passo;
+                        if ((razao - razao.roundToDouble()).abs() > 0.01) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Text(
+                            valor.toStringAsFixed(passo < 1 ? 1 : 0),
+                            style: const TextStyle(color: AppColors.textoApagado, fontSize: 10),
+                            textAlign: TextAlign.right,
+                          ),
+                        );
+                      },
                     ),
                   ),
                   bottomTitles: AxisTitles(
