@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Paleta da marca (#09D085, um verde de destaque). Mude só aqui — nunca
+/// Paleta da marca (#04C9FD, um ciano de destaque). Mude só aqui — nunca
 /// solto num `Color(0xFF...)` dentro de uma tela.
 ///
 /// Azul Setrem (#002F6C) não é usado como destaque: contraste de 1,6:1 no
@@ -8,8 +8,8 @@ import 'package:flutter/material.dart';
 class AppColors {
   const AppColors._();
 
-  static const Color primary = Color(0xFF09D085); // destaque: ícones, bordas
-  static const Color secondary = Color(0xFF24FFC2); // usado nos degradês
+  static const Color primary = Color(0xFF04C9FD); // destaque: ícones, bordas
+  static const Color secondary = Color(0xFF46EBFF); // usado nos degradês
   static const Color background = Color(0xFF0A0E1A);
   static const Color surface = Color(0xFF131929); // fundo de cartões/botões
 
@@ -50,13 +50,13 @@ class AppColors {
   /// do gráfico. É o que deixa reconhecer "isto é GPS" antes de ler o rótulo,
   /// e o que faz dois gráficos empilhados não precisarem de legenda.
   ///
-  /// Nenhuma delas é o verde da marca: o verde continua significando "ativo /
-  /// escolhido", e uma fonte pintada de verde pareceria sempre selecionada.
+  /// Nenhuma delas é o ciano da marca: o ciano continua significando "ativo /
+  /// escolhido", e uma fonte pintada de ciano pareceria sempre selecionada.
   static Color fonte(String tipo) => _fontes[tipo] ?? textoApagado;
 
   static const Map<String, Color> _fontes = {
     'sistema': Color(0xFFFF7A90), // o corpo do robô: calor, esforço
-    'gps': Color(0xFF5CC8FF),
+    'gps': Color(0xFF9FA8FF),
     'bateria': Color(0xFF81C784),
     'motores': Color(0xFFFFB74D),
     'wifi': Color(0xFFBA68C8),
@@ -173,7 +173,7 @@ class AppDurations {
 class AppShadows {
   const AppShadows._();
 
-  /// Halo verde para o que esta ativo (botao pressionado, cartao conectado).
+  /// Halo ciano para o que esta ativo (botao pressionado, cartao conectado).
   static List<BoxShadow> brandGlow({double opacity = 0.35, double blur = 18}) {
     return [
       BoxShadow(
