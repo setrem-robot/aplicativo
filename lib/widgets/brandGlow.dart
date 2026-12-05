@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
 
-/// Brilho verde da marca no topo da tela, atras de todo o conteudo.
+/// Brilho ciano da marca no topo da tela, atras de todo o conteudo.
 ///
 /// E so um gradiente radial parado -- nada de blur, que custa caro em GPU e
 /// deixaria o celular quente numa tela que fica minutos aberta. `IgnorePointer`

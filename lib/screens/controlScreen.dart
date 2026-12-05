@@ -141,7 +141,7 @@ class _TopBar extends StatelessWidget {
             'ATLAS v2',
             style: TextStyle(
               // Escuro, e nao branco: este selo e pintado com o degrade da
-              // marca, que agora e verde claro nas duas pontas. Texto branco
+              // marca, que agora e ciano claro nas duas pontas. Texto branco
               // em cima dele sumia.
               color: AppColors.onBrand,
               fontSize: 11,

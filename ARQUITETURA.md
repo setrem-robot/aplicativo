@@ -92,8 +92,9 @@ elas — e esquecer uma era garantido.
 Agora existe `AppColors.primary`. Trocar a cor do app inteiro é mudar
 **uma linha**.
 
-E isso não é hipótese: o app nasceu ciano e hoje é verde (`#09D085`). A troca
-custou uma constante neste arquivo. Nenhuma tela precisou ser tocada — só o selo "ROBO" da tela de
+E isso não é hipótese: o app nasceu ciano, foi verde (`#09D085`) e voltou ao
+ciano dos olhos do robô (`#04C9FD`). Cada troca custou duas constantes neste
+arquivo. Nenhuma tela precisou ser tocada — só o selo "ROBO" da tela de
 controle, porque o texto branco dele sumia em cima do degradê claro.
 
 ```dart
@@ -277,7 +278,7 @@ Três arquivos para uma coisa só, e a divisão é a mesma regra de sempre:
 A cor da fonte é identidade, não estado: a mesma cor acompanha a fonte no
 chip, no friso da linha de evento, no cabeçalho do visor e na linha do gráfico.
 É o que faz dois gráficos empilhados dispensarem legenda. Nenhuma delas é o
-verde da marca, que continua significando "ativo".
+ciano da marca, que continua significando "ativo".
 
 ### ⑫ `carregando.dart` — o ciclo repetido quatro vezes
 

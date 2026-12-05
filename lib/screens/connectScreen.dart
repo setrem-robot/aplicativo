@@ -406,7 +406,7 @@ class _VersionBadge extends StatelessWidget {
       child: const Text(
         'v2',
         style: TextStyle(
-          // Escuro sobre o degrade da marca: o degrade e verde claro nas duas
+          // Escuro sobre o degrade da marca: o degrade e ciano claro nas duas
           // pontas e engoliria texto branco.
           color: AppColors.onBrand,
           fontSize: 16,
