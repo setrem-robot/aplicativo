@@ -201,6 +201,9 @@ class _PadButtonState extends State<_PadButton> {
     // caminho: o que acontece se isto morrer no meio de um movimento? A
     // resposta preferida e sempre a que para o robo.
     if (_pressed) widget.onRelease?.call();
+    // O dedo ainda vai subir, com o botao ja fora da tela: nao ha mais o que
+    // redesenhar, e o robo ja foi avisado.
+    _dedo = null;
     super.dispose();
   }
 

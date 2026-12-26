@@ -222,4 +222,19 @@ void main() {
     expect(pressed, [RobotCommand.forward]);
     expect(released.length, 2);
   });
+
+  testWidgets('levantar o dedo depois que a cruz sumiu nao da erro', (
+    tester,
+  ) async {
+    final (_, released) = await pumpPad(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    await gesture.up();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(released.length, 1, reason: 'parou ao sumir, e uma vez so');
+  });
 }
