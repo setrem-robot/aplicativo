@@ -49,8 +49,19 @@ class GraficoSerie extends StatefulWidget {
 }
 
 class _GraficoSerieState extends State<GraficoSerie> {
-  /// Índice do ponto embaixo do dedo, ou `null` quando ninguém está tocando.
-  int? _tocado;
+  /// O ponto embaixo do dedo, ou `null` quando ninguém está tocando. O ponto, e
+  /// não o índice: a série se renova sozinha, e com o dedo na tela o índice
+  /// passaria a ser de outro ponto, ou de nenhum.
+  PontoSerie? _tocado;
+
+  /// O ponto da série atual no instante [x], ou `null`. Logo depois de uma
+  /// atualização, o gráfico ainda pode responder com um ponto que já saiu.
+  PontoSerie? _pontoEm(double? x) {
+    for (final ponto in widget.pontos) {
+      if (ponto.instante.millisecondsSinceEpoch == x) return ponto;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +82,7 @@ class _GraficoSerieState extends State<GraficoSerie> {
     return Column(
       children: [
         _Leitura(
-          ponto: _tocado != null ? pontos[_tocado!] : pontos.last,
+          ponto: _tocado ?? pontos.last,
           unidade: widget.unidade,
           acompanhando: _tocado != null,
           cor: cor,
@@ -208,11 +219,11 @@ class _GraficoSerieState extends State<GraficoSerie> {
                       ),
                   ],
                   touchCallback: (evento, resposta) {
-                    final tocado = resposta?.lineBarSpots?.first.spotIndex;
+                    final x = resposta?.lineBarSpots?.first.x;
                     // Ao soltar, a leitura volta para o último ponto — o estado
                     // de repouso é "o valor mais recente", não o último tocado.
                     final solto = !evento.isInterestedForInteractions;
-                    setState(() => _tocado = solto ? null : tocado);
+                    setState(() => _tocado = solto ? null : _pontoEm(x));
                   },
                 ),
               ),

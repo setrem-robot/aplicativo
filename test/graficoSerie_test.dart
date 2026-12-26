@@ -33,4 +33,18 @@ void main() {
     expect(find.text('14/03'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^\d\d:\d\d$')), findsNothing);
   });
+
+  testWidgets('a série encolher com o dedo no gráfico não quebra', (tester) async {
+    await _mostrar(tester, _pontos(Iterable.generate(20)));
+    final area = tester.getRect(find.byType(LineChart));
+    final dedo = await tester.startGesture(Offset(area.right - 40, area.center.dy));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('no ponto tocado'), findsOneWidget);
+
+    await _mostrar(tester, _pontos([0, 1, 2]));
+    expect(tester.takeException(), isNull);
+    await dedo.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('mais recente'), findsOneWidget);
+  });
 }
