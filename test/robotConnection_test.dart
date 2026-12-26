@@ -381,12 +381,17 @@ void main() {
     await conexao.connect(robo);
     final fim = robo.prenderDesconexao = Completer<void>();
     unawaited(conexao.disconnect());
-    final volta = conexao.connect(robo);
+    bool? voltou;
+    unawaited(conexao.connect(robo).then((ok) => voltou = ok));
     await tester.pump();
-    expect(conexao.status, ConnectionStatus.connecting);
+    final antesDeFechar = conexao.status;
 
+    // Solta o link antes de conferir, como no teste abaixo.
     fim.complete();
-    expect(await volta, isTrue);
+    await tester.pump();
+    await tester.pump();
+    expect(antesDeFechar, ConnectionStatus.connecting);
+    expect(voltou, isTrue);
   });
 
   testWidgets('link que nunca fecha nao prende a reconexao', (tester) async {
