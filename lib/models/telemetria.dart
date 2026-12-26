@@ -85,7 +85,7 @@ class LeituraAtual {
       tipo: tipo,
       instante: instante,
       idade: Duration(milliseconds: (segundos * 1000).round()),
-      dados: (json['dados'] as Map?)?.cast<String, dynamic>() ?? const {},
+      dados: _objeto(json['dados']),
     );
   }
 
@@ -162,7 +162,7 @@ class EstadoRobo {
   bool get vazio => itens.isEmpty;
 
   factory EstadoRobo.fromJson(Map<String, dynamic> json) {
-    final brutos = (json['itens'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final brutos = json['itens'] is Map ? _objeto(json['itens']) : const <String, dynamic>{};
     final itens = <String, LeituraAtual>{};
     final geradoEm = _data(json['gerado_em']) ?? DateTime.now();
     brutos.forEach((tipo, valor) {
@@ -214,7 +214,7 @@ class EventoTelemetria {
       instante: instante,
       tipo: json['tipo']?.toString() ?? '?',
       topico: json['topico']?.toString() ?? '',
-      dados: (json['dados'] as Map?)?.cast<String, dynamic>() ?? const {},
+      dados: _objeto(json['dados']),
     );
   }
 }
@@ -227,6 +227,13 @@ DateTime? _data(Object? valor) {
   // A API manda ISO 8601 com fuso; `toLocal` põe no fuso do celular, que é
   // como a pessoa espera ler a hora.
   return DateTime.tryParse(valor)?.toLocal();
+}
+
+/// O payload como objeto. O robô pode publicar um número ou um texto solto: ele
+/// entra em `valor`, para aparecer na lista de eventos em vez de sumir.
+Map<String, dynamic> _objeto(Object? valor) {
+  if (valor is Map) return valor.cast<String, dynamic>();
+  return valor == null ? const {} : {'valor': valor};
 }
 
 double? _numero(Object? valor) {
