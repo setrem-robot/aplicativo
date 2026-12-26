@@ -25,6 +25,28 @@ class ConnectScreen extends StatefulWidget {
   State<ConnectScreen> createState() => _ConnectScreenState();
 }
 
+/// O que impede a busca. "Nenhum robo encontrado" nesses casos mandaria a pessoa
+/// procurar defeito no robo.
+enum _Impedimento {
+  bluetoothDesligado(
+    'Bluetooth desligado',
+    'Ligue o Bluetooth do celular\ne toque em buscar novamente',
+  ),
+  permissaoBluetooth(
+    'Sem permissão de Bluetooth',
+    'Libere "Dispositivos por perto" para o app\nnos ajustes do celular e busque novamente',
+  ),
+  permissaoLocalizacao(
+    'Sem permissão de localização',
+    'O Android só mostra aparelhos por perto com ela.\nLibere nos ajustes do celular e busque novamente',
+  );
+
+  const _Impedimento(this.titulo, this.comoResolver);
+
+  final String titulo;
+  final String comoResolver;
+}
+
 class _ConnectScreenState extends State<ConnectScreen>
     with SingleTickerProviderStateMixin {
   final _robot = RobotConnection.instance;
@@ -33,6 +55,9 @@ class _ConnectScreenState extends State<ConnectScreen>
   List<ScanResult> _results = const [];
   bool _isScanning = false;
   String? _connectingId;
+
+  /// Por que a busca nem comecou. `null` = ela pode rodar.
+  _Impedimento? _impedimento;
 
   /// Anima a entrada da tela. Roda uma vez so, na abertura.
   late final AnimationController _enterController;
@@ -70,8 +95,9 @@ class _ConnectScreenState extends State<ConnectScreen>
   /// `permission_handler` tambem nao tem implementacao para desktop, entao
   /// sair fora dele evita `MissingPluginException` no Windows e no Linux.
   Future<void> _setUpAndScan() async {
+    _Impedimento? impedimento;
     if (defaultTargetPlatform == TargetPlatform.android) {
-      await [
+      final permissoes = await [
         // `bluetoothScan` e `bluetoothConnect` sao do Android 12+; nas versoes
         // anteriores o proprio plugin traduz para a permissao de localizacao,
         // que era o que o Android exigia para escanear BLE.
@@ -79,13 +105,32 @@ class _ConnectScreenState extends State<ConnectScreen>
         Permission.bluetoothConnect,
         Permission.locationWhenInUse,
       ].request();
+      bool negada(Permission p) => !(permissoes[p]?.isGranted ?? false);
+
+      if (negada(Permission.bluetoothScan) || negada(Permission.bluetoothConnect)) {
+        impedimento = _Impedimento.permissaoBluetooth;
+      } else if (!await _ligarBluetooth()) {
+        impedimento = _Impedimento.bluetoothDesligado;
+      } else if (negada(Permission.locationWhenInUse)) {
+        // Sem ela o Android esconde os aparelhos em vez de dar erro.
+        impedimento = _Impedimento.permissaoLocalizacao;
+      }
     }
 
-    if (!await _robot.isBluetoothOn()) {
+    if (!mounted) return;
+    setState(() => _impedimento = impedimento);
+    if (impedimento == null) await _startScan();
+  }
+
+  /// Pede para ligar o Bluetooth, se preciso. Devolve se ficou ligado.
+  Future<bool> _ligarBluetooth() async {
+    if (await _robot.isBluetoothOn()) return true;
+    try {
       await _robot.requestEnableBluetooth();
+    } catch (_) {
+      // A pessoa recusou, ou o sistema nao respondeu.
     }
-
-    await _startScan();
+    return _robot.isBluetoothOn();
   }
 
   Future<void> _startScan() async {
@@ -292,7 +337,9 @@ class _ConnectScreenState extends State<ConnectScreen>
             ),
             IconButton(
               tooltip: 'Buscar novamente',
-              onPressed: _isScanning ? null : _startScan,
+              // Passa pelas permissoes de novo: a pessoa pode ter acabado de
+              // liberar o que faltava.
+              onPressed: _isScanning ? null : _setUpAndScan,
               icon: _isScanning
                   ? const SizedBox(
                       width: 20,
@@ -345,22 +392,33 @@ class _ConnectScreenState extends State<ConnectScreen>
   }
 
   Widget _buildEmptyState() {
-    return const Center(
-      key: ValueKey('vazio'),
+    final impedimento = _impedimento;
+    return Center(
+      key: const ValueKey('vazio'),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.bluetooth_searching, size: 48, color: Colors.white12),
-          SizedBox(height: AppSpacing.medium),
-          Text(
-            'Nenhum robo encontrado',
-            style: TextStyle(color: Colors.white38, fontSize: 15),
+          Icon(
+            impedimento == null ? Icons.bluetooth_searching : Icons.bluetooth_disabled,
+            size: 48,
+            color: impedimento == null ? Colors.white12 : AppColors.atencao,
           ),
-          SizedBox(height: AppSpacing.small),
+          const SizedBox(height: AppSpacing.medium),
           Text(
-            'Verifique se o robo esta ligado\ne dentro do alcance',
+            impedimento?.titulo ?? 'Nenhum robo encontrado',
+            style: TextStyle(
+              color: impedimento == null ? Colors.white38 : AppColors.atencao,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.small),
+          Text(
+            impedimento?.comoResolver ?? 'Verifique se o robo esta ligado\ne dentro do alcance',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white24, fontSize: 13),
+            style: TextStyle(
+              color: impedimento == null ? Colors.white24 : Colors.white54,
+              fontSize: 13,
+            ),
           ),
         ],
       ),
