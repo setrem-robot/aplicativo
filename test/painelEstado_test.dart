@@ -58,4 +58,28 @@ void main() {
     await _mostrar(tester, {'sistema': _item(90000)});
     expect(find.text('os dados abaixo são o último que se soube dela'), findsOneWidget);
   });
+
+  testWidgets('parado, o número recua e o rótulo não', (tester) async {
+    await _mostrar(tester, {
+      'sistema': {
+        ..._item(90000),
+        'dados': {
+          'uptime_s': 7200,
+          'cpu': {'uso_pct': 34},
+        },
+      },
+    });
+    double opacidade(String texto) => tester
+        .widgetList<AnimatedOpacity>(
+          find.ancestor(of: find.text(texto), matching: find.byType(AnimatedOpacity)),
+        )
+        .fold(1, (total, o) => total * o.opacity);
+
+    expect(opacidade('34'), lessThan(1));
+    expect(opacidade('2 h 0 min'), lessThan(1));
+    expect(opacidade('CPU'), 1);
+    expect(opacidade('ligado há'), 1);
+    expect(find.text('CPU'), findsOneWidget);
+    expect(find.text('ligado há'), findsOneWidget);
+  });
 }

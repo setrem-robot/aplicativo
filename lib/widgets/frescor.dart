@@ -41,10 +41,12 @@ enum Frescor {
 
   /// Quanto o valor perde de presença. Recuar é o ponto: o número velho
   /// continua legível, mas para de disputar a atenção com o que está vivo.
+  /// Vale só para o número (veja `_Numero` no painel): os rótulos já são fracos
+  /// e, apagados junto, sumiriam.
   double get opacidade => switch (this) {
     Frescor.vivo => 1.0,
     Frescor.morno => 0.82,
-    Frescor.parado => 0.55,
+    Frescor.parado => 0.7,
   };
 }
 

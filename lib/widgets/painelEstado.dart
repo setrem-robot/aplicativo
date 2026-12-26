@@ -197,12 +197,7 @@ class _Cartao extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      // A opacidade é o que faz o dado velho recuar sem sumir.
-                      AnimatedOpacity(
-                        duration: AppDurations.swap,
-                        opacity: frescor.opacidade,
-                        child: child,
-                      ),
+                      _FrescorDoCartao(frescor: frescor, child: child),
                     ],
                   ),
                 ),
@@ -211,6 +206,34 @@ class _Cartao extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Leva o [Frescor] do cartão até os números dentro dele.
+class _FrescorDoCartao extends InheritedWidget {
+  const _FrescorDoCartao({required this.frescor, required super.child});
+
+  final Frescor frescor;
+
+  @override
+  bool updateShouldNotify(_FrescorDoCartao antigo) => antigo.frescor != frescor;
+}
+
+/// Um valor lido do robô, ou a barra que o desenha. A opacidade é o que faz o
+/// dado velho recuar sem sumir; o rótulo ao lado fica de fora e continua legível.
+class _Numero extends StatelessWidget {
+  const _Numero({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final cartao = context.dependOnInheritedWidgetOfExactType<_FrescorDoCartao>()!;
+    return AnimatedOpacity(
+      duration: AppDurations.swap,
+      opacity: cartao.frescor.opacidade,
+      child: child,
     );
   }
 }
@@ -326,9 +349,11 @@ class _CartaoBateria extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    ValorAnimado(
-                      valor: percentual,
-                      estilo: AppText.valor.copyWith(color: _corDaCarga(percentual)),
+                    _Numero(
+                      child: ValorAnimado(
+                        valor: percentual,
+                        estilo: AppText.valor.copyWith(color: _corDaCarga(percentual)),
+                      ),
                     ),
                     const SizedBox(width: 2),
                     const Text('%', style: AppText.unidade),
@@ -344,7 +369,9 @@ class _CartaoBateria extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                _BarraCarga(percentual: percentual, cor: _corDaCarga(percentual)),
+                _Numero(
+                  child: _BarraCarga(percentual: percentual, cor: _corDaCarga(percentual)),
+                ),
               ],
             ),
     );
@@ -418,9 +445,11 @@ class _CartaoPosicao extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}',
-                  style: AppText.valorMedio,
+                _Numero(
+                  child: Text(
+                    '${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}',
+                    style: AppText.valorMedio,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -477,9 +506,11 @@ class _CartaoMotores extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  acao.toUpperCase(),
-                  style: AppText.valor.copyWith(fontSize: 24, letterSpacing: 1.5),
+                _Numero(
+                  child: Text(
+                    acao.toUpperCase(),
+                    style: AppText.valor.copyWith(fontSize: 24, letterSpacing: 1.5),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 // Os dois lados separados, e não só a velocidade: é o que mostra
@@ -525,10 +556,12 @@ class _Lado extends StatelessWidget {
           children: [
             Text(nome, style: AppText.meta),
             const Spacer(),
-            ValorAnimado(
-              valor: v,
-              casas: 2,
-              estilo: AppText.valorMedio.copyWith(fontSize: 15, color: cor),
+            _Numero(
+              child: ValorAnimado(
+                valor: v,
+                casas: 2,
+                estilo: AppText.valorMedio.copyWith(fontSize: 15, color: cor),
+              ),
             ),
           ],
         ),
@@ -613,10 +646,12 @@ class _CartaoSistema extends StatelessWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     if (temp != null) ...[
-                      ValorAnimado(
-                        valor: temp,
-                        casas: 1,
-                        estilo: AppText.valor.copyWith(color: _corTemp(temp)),
+                      _Numero(
+                        child: ValorAnimado(
+                          valor: temp,
+                          casas: 1,
+                          estilo: AppText.valor.copyWith(color: _corTemp(temp)),
+                        ),
                       ),
                       const SizedBox(width: 2),
                       const Text('°C', style: AppText.unidade),
@@ -629,9 +664,11 @@ class _CartaoSistema extends StatelessWidget {
                         children: [
                           const Text('ligado há', style: AppText.meta),
                           const SizedBox(height: 2),
-                          Text(
-                            _uptimeTexto(atual.numero('uptime_s')!),
-                            style: AppText.valorMedio.copyWith(fontSize: 15),
+                          _Numero(
+                            child: Text(
+                              _uptimeTexto(atual.numero('uptime_s')!),
+                              style: AppText.valorMedio.copyWith(fontSize: 15),
+                            ),
                           ),
                         ],
                       ),
@@ -697,9 +734,11 @@ class _MiniMedidor extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(
-              valor == null ? '—' : valor.toStringAsFixed(0),
-              style: AppText.valorMedio.copyWith(color: cor, fontSize: 22),
+            _Numero(
+              child: Text(
+                valor == null ? '—' : valor.toStringAsFixed(0),
+                style: AppText.valorMedio.copyWith(color: cor, fontSize: 22),
+              ),
             ),
             if (valor != null)
               const Padding(
@@ -709,7 +748,7 @@ class _MiniMedidor extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        _BarraCarga(percentual: valor ?? 0, cor: cor),
+        _Numero(child: _BarraCarga(percentual: valor ?? 0, cor: cor)),
       ],
     );
   }
@@ -763,25 +802,27 @@ class _BarraNucleo extends StatelessWidget {
         // Trilho de 22px de altura com o preenchimento subindo de baixo: uma
         // coluna curta é mais legível que uma barra fina quando há quatro
         // lado a lado num celular.
-        SizedBox(
-          height: 22,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                Container(color: Colors.white.withValues(alpha: 0.06)),
-                TweenAnimationBuilder<double>(
-                  tween: Tween(end: v),
-                  duration: AppDurations.enter,
-                  curve: Curves.easeOutCubic,
-                  builder: (context, altura, _) => FractionallySizedBox(
-                    heightFactor: altura,
-                    widthFactor: 1,
-                    child: Container(color: cor),
+        _Numero(
+          child: SizedBox(
+            height: 22,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: Stack(
+                alignment: Alignment.bottomCenter,
+                children: [
+                  Container(color: Colors.white.withValues(alpha: 0.06)),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(end: v),
+                    duration: AppDurations.enter,
+                    curve: Curves.easeOutCubic,
+                    builder: (context, altura, _) => FractionallySizedBox(
+                      heightFactor: altura,
+                      widthFactor: 1,
+                      child: Container(color: cor),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1075,7 +1116,13 @@ class _LinhaConversa extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            ValorAnimado(valor: valor, casas: casas, estilo: AppText.valor.copyWith(color: cor)),
+            _Numero(
+              child: ValorAnimado(
+                valor: valor,
+                casas: casas,
+                estilo: AppText.valor.copyWith(color: cor),
+              ),
+            ),
             const SizedBox(width: 4),
             Text(unidade, style: AppText.unidade),
             const Spacer(),
