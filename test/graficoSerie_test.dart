@@ -47,4 +47,33 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('mais recente'), findsOneWidget);
   });
+
+  testWidgets('hora sem dados corta a linha em vez de ligar os lados', (tester) async {
+    await _mostrar(tester, _pontos([0, 1, 2, 9, 10, 20]));
+    final linha = linhaDe(tester);
+    expect([for (final p in linha) p.isNull()], [
+      false, false, false, true, false, false, true, false, //
+    ]);
+
+    // O último ficou sem vizinho: vira bolinha, senão sumiria.
+    final barra = tester.widget<LineChart>(find.byType(LineChart)).data.lineBarsData.single;
+    final comBolinha = linha.where((p) => barra.dotData.checkToShowDot(p, barra));
+    expect(comBolinha, [linha.last]);
+  });
+
+  testWidgets('sem lacuna, a linha é uma só', (tester) async {
+    await _mostrar(tester, _pontos(Iterable.generate(10)));
+    expect(linhaDe(tester).any((p) => p.isNull()), isFalse);
+  });
+
+  testWidgets('tocar depois da lacuna lê o ponto certo', (tester) async {
+    await _mostrar(tester, _pontos([0, 1, 2, 9, 10]));
+    final area = tester.getRect(find.byType(LineChart));
+    final dedo = await tester.startGesture(Offset(area.right - 3, area.center.dy));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('no ponto tocado'), findsOneWidget);
+    expect(find.text('08/03 00:05'), findsOneWidget);
+    await dedo.up();
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

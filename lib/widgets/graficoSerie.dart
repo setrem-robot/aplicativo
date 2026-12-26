@@ -71,6 +71,9 @@ class _GraficoSerieState extends State<GraficoSerie> {
         FlSpot(ponto.instante.millisecondsSinceEpoch.toDouble(), ponto.valor),
     ];
 
+    final linha = _comLacunas(amostras);
+    final sozinhos = _isolados(linha);
+
     final valores = pontos.map((p) => p.valor);
     final menor = widget.minimoY ?? (valores.reduce(_menor) - _folga(valores));
     final maior = widget.maximoY ?? (valores.reduce(_maior) + _folga(valores));
@@ -102,7 +105,7 @@ class _GraficoSerieState extends State<GraficoSerie> {
                 maxY: maior,
                 lineBarsData: [
                   LineChartBarData(
-                    spots: amostras,
+                    spots: linha,
                     gradient: LinearGradient(colors: [corClara, cor]),
                     barWidth: 2.5,
                     // Curva suave, e não reta entre pontos: os valores já são
@@ -112,7 +115,13 @@ class _GraficoSerieState extends State<GraficoSerie> {
                     isCurved: true,
                     curveSmoothness: 0.2,
                     preventCurveOverShooting: true,
-                    dotData: const FlDotData(show: false),
+                    // Só o ponto sem vizinho ganha bolinha: sem linha para
+                    // ligar, ele não apareceria.
+                    dotData: FlDotData(
+                      checkToShowDot: (ponto, _) => sozinhos.contains(ponto.x),
+                      getDotPainter: (_, __, ___, ____) =>
+                          FlDotCirclePainter(radius: 2.5, color: cor, strokeWidth: 0),
+                    ),
                     belowBarData: BarAreaData(
                       show: true,
                       gradient: LinearGradient(
@@ -398,6 +407,34 @@ double _folga(Iterable<double> valores) {
   final amplitude = valores.reduce(_maior) - valores.reduce(_menor);
   return amplitude < 1 ? 1 : amplitude * 0.15;
 }
+
+/// A linha com um corte onde faltam dados.
+///
+/// A API devolve uma média por faixa de tempo e pula as vazias. Ligar os dois
+/// lados desenharia valores para as horas em que o robô estava desligado. O
+/// passo é a menor distância entre dois pontos.
+List<FlSpot> _comLacunas(List<FlSpot> amostras) {
+  if (amostras.length < 3) return amostras;
+  var passo = double.infinity;
+  for (var i = 1; i < amostras.length; i++) {
+    passo = _menor(passo, amostras[i].x - amostras[i - 1].x);
+  }
+  return [
+    for (var i = 0; i < amostras.length; i++) ...[
+      if (i > 0 && amostras[i].x - amostras[i - 1].x > passo * 1.5) FlSpot.nullSpot,
+      amostras[i],
+    ],
+  ];
+}
+
+/// O instante dos pontos sem vizinho nos dois lados.
+Set<double> _isolados(List<FlSpot> linha) => {
+  for (var i = 0; i < linha.length; i++)
+    if (linha[i].isNotNull() &&
+        (i == 0 || linha[i - 1].isNull()) &&
+        (i == linha.length - 1 || linha[i + 1].isNull()))
+      linha[i].x,
+};
 
 double? _intervaloDoEixo(List<FlSpot> amostras) {
   if (amostras.length < 2) return null;
