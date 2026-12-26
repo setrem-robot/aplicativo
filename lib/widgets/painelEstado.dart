@@ -245,11 +245,9 @@ class _Cabecalho extends StatelessWidget {
     // Todas, inclusive um tipo que o app não conhece: qualquer mensagem prova
     // que o robô está de pé.
     final leituras = estado.itens.values;
-    final maisFresca = leituras.isEmpty
-        ? null
-        : leituras.reduce((a, b) => a.idade < b.idade ? a : b);
-    final frescor =
-        maisFresca == null ? Frescor.parado : Frescor.da(maisFresca.idade);
+    final frescor = leituras
+        .map((leitura) => Frescor.da(leitura.idade))
+        .fold(Frescor.parado, (a, b) => a.index < b.index ? a : b);
 
     // Sem resposta da API, o silêncio pode ser do celular: acusar o robô seria
     // chutar.

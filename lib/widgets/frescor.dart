@@ -23,6 +23,7 @@ enum Frescor {
   parado;
 
   factory Frescor.da(Duration idade) {
+    if (_noFuturo(idade)) return Frescor.parado;
     if (idade.inSeconds < 60) return Frescor.vivo;
     if (idade.inMinutes < 10) return Frescor.morno;
     return Frescor.parado;
@@ -49,12 +50,17 @@ enum Frescor {
 /// decisão nenhuma, e um número que muda a cada segundo puxa o olho para o
 /// lugar errado da tela.
 String idadeEmTexto(Duration idade) {
+  if (_noFuturo(idade)) return 'hora incerta';
   if (idade.inSeconds < 10) return 'agora';
   if (idade.inSeconds < 60) return 'há ${idade.inSeconds}s';
   if (idade.inMinutes < 60) return 'há ${idade.inMinutes} min';
   if (idade.inHours < 24) return 'há ${idade.inHours} h';
   return 'há ${idade.inDays} d';
 }
+
+/// Leitura com hora à frente da API: o relógio do robô está errado, e não dá
+/// para saber de quando ela é. Até um minuto é desacerto normal entre relógios.
+bool _noFuturo(Duration idade) => idade.inSeconds < -60;
 
 /// O ponto que pulsa enquanto o dado é recente.
 ///

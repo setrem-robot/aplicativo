@@ -74,10 +74,13 @@ class LeituraAtual {
   /// minuto, então passar disso significa que alguma coisa parou.
   bool get recente => idade.inSeconds < 60;
 
-  static LeituraAtual? fromJson(String tipo, Map<String, dynamic> json) {
+  static LeituraAtual? fromJson(String tipo, Map<String, dynamic> json, DateTime geradoEm) {
     final instante = _data(json['ts']);
     if (instante == null) return null;
-    final segundos = _numero(json['idade_s']) ?? 0;
+    // Sem a idade pronta, a conta é a mesma que a API faz: a hora dela menos a
+    // do dado. Zero diria "agora" sobre uma leitura de qualquer dia.
+    final segundos =
+        _numero(json['idade_s']) ?? geradoEm.difference(instante).inMilliseconds / 1000;
     return LeituraAtual(
       tipo: tipo,
       instante: instante,
@@ -161,14 +164,15 @@ class EstadoRobo {
   factory EstadoRobo.fromJson(Map<String, dynamic> json) {
     final brutos = (json['itens'] as Map?)?.cast<String, dynamic>() ?? const {};
     final itens = <String, LeituraAtual>{};
+    final geradoEm = _data(json['gerado_em']) ?? DateTime.now();
     brutos.forEach((tipo, valor) {
       if (valor is Map) {
-        final leitura = LeituraAtual.fromJson(tipo, valor.cast<String, dynamic>());
+        final leitura = LeituraAtual.fromJson(tipo, valor.cast<String, dynamic>(), geradoEm);
         if (leitura != null) itens[tipo] = leitura;
       }
     });
     return EstadoRobo(
-      geradoEm: _data(json['gerado_em']) ?? DateTime.now(),
+      geradoEm: geradoEm,
       itens: itens,
     );
   }

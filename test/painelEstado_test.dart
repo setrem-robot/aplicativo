@@ -34,4 +34,23 @@ void main() {
     await _mostrar(tester, {'sistema': _item(90000)});
     expect(find.text('Atlas está em silêncio'), findsOneWidget);
   });
+
+  testWidgets('sem a idade pronta, ela sai da hora da API', (tester) async {
+    await _mostrar(tester, {'bateria': _item(null, ts: '2026-12-26T09:00:00Z')});
+    expect(find.text('agora'), findsNothing);
+    expect(find.text('há 3 h'), findsOneWidget);
+    expect(find.text('Atlas está em silêncio'), findsOneWidget);
+  });
+
+  testWidgets('leitura com hora no futuro não vira "agora"', (tester) async {
+    await _mostrar(tester, {'bateria': _item(-7200)});
+    expect(find.text('agora'), findsNothing);
+    expect(find.text('hora incerta'), findsOneWidget);
+    expect(find.text('Atlas está publicando'), findsNothing);
+  });
+
+  testWidgets('segundos de desacerto entre relógios continuam "agora"', (tester) async {
+    await _mostrar(tester, {'bateria': _item(-3)});
+    expect(find.text('agora'), findsOneWidget);
+  });
 }
