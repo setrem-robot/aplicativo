@@ -161,13 +161,13 @@ class RobotConnection extends ChangeNotifier {
       _rxCharacteristic = service.characteristics.firstWhere(
         (c) => c.uuid == RobotBleIds.rxCharacteristicUuid,
         orElse: () =>
-            throw Exception('Servico BLE sem a caracteristica de comando.'),
+            throw Exception('Serviço BLE sem a característica de comando.'),
       );
 
       final txCharacteristic = service.characteristics.firstWhere(
         (c) => c.uuid == RobotBleIds.txCharacteristicUuid,
         orElse: () =>
-            throw Exception('Servico BLE sem a caracteristica de resposta.'),
+            throw Exception('Serviço BLE sem a característica de resposta.'),
       );
       await txCharacteristic.setNotifyValue(true);
       // O robo pode ter caido no meio do caminho: `_soltar` ja limpou tudo, e
@@ -312,7 +312,7 @@ class RobotConnection extends ChangeNotifier {
     } catch (e) {
       // Falha de uma conexao que ja foi trocada nao derruba a atual.
       if (identical(characteristic, _rxCharacteristic)) {
-        _handleDrop('Nao foi possivel enviar o comando.');
+        _handleDrop('Não foi possível enviar o comando.');
       }
       return false;
     }
