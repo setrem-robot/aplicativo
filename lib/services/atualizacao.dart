@@ -9,7 +9,7 @@ import 'package:shorebird_code_push/shorebird_code_push.dart';
 /// patch estava baixando. Estes estados são o que a [FaixaAtualizacao] mostra,
 /// para a pergunta "está baixando algo ou não?" ter resposta na tela.
 enum EstadoAtualizacao {
-  /// Ainda não checou (logo ao abrir).
+  /// Ainda não checou (logo ao abrir), ou o servidor não respondeu.
   desconhecido,
 
   /// Build sem Shorebird — `flutter run`, emulador, ou um APK de debug. Não há
@@ -99,13 +99,13 @@ class AtualizacaoService extends ChangeNotifier {
     } catch (erro) {
       debugPrint('atualizacao: $erro');
       // Uma falha aqui não pode prender o app. Se estava baixando, foi a baixa
-      // que falhou; senão, seguimos como "atualizada" (ou indisponível fora do
-      // Shorebird) para a faixa não gritar à toa.
+      // que falhou; senão, voltamos a "desconhecido": a faixa não grita à toa,
+      // e o selo não afirma um "patch mais novo" que ninguém confirmou.
       _mudar(
         estado == EstadoAtualizacao.baixando
             ? EstadoAtualizacao.falhou
             : (_updater.isAvailable
-                ? EstadoAtualizacao.atualizada
+                ? EstadoAtualizacao.desconhecido
                 : EstadoAtualizacao.indisponivel),
       );
     } finally {
