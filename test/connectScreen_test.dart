@@ -65,14 +65,14 @@ void main() {
 
   testWidgets('permissao negada diz isso, e nao "nenhum robo"', (tester) async {
     await abrir(tester, [Permission.bluetoothScan]);
-    expect(find.text('Nenhum robo encontrado'), findsNothing);
+    expect(find.text('Nenhum robô encontrado'), findsNothing);
     expect(find.text('Sem permissão de Bluetooth'), findsOneWidget);
   });
 
   testWidgets('Bluetooth desligado diz isso, e nao "nenhum robo"', (tester) async {
     await abrir(tester, []);
     expect(FlutterBluePlus.isScanningNow, isFalse);
-    expect(find.text('Nenhum robo encontrado'), findsNothing);
+    expect(find.text('Nenhum robô encontrado'), findsNothing);
     expect(find.text('Bluetooth desligado'), findsOneWidget);
   });
 

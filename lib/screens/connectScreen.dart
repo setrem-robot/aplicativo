@@ -25,7 +25,7 @@ class ConnectScreen extends StatefulWidget {
   State<ConnectScreen> createState() => _ConnectScreenState();
 }
 
-/// O que impede a busca. "Nenhum robo encontrado" nesses casos mandaria a pessoa
+/// O que impede a busca. "Nenhum robô encontrado" nesses casos mandaria a pessoa
 /// procurar defeito no robo.
 enum _Impedimento {
   bluetoothDesligado(
@@ -431,20 +431,17 @@ class _ConnectScreenState extends State<ConnectScreen>
           ),
           const SizedBox(height: AppSpacing.medium),
           Text(
-            impedimento?.titulo ?? 'Nenhum robo encontrado',
+            impedimento?.titulo ?? 'Nenhum robô encontrado',
             style: TextStyle(
-              color: impedimento == null ? Colors.white38 : AppColors.atencao,
+              color: impedimento == null ? AppColors.textoFraco : AppColors.atencao,
               fontSize: 15,
             ),
           ),
           const SizedBox(height: AppSpacing.small),
           Text(
-            impedimento?.comoResolver ?? 'Verifique se o robo esta ligado\ne dentro do alcance',
+            impedimento?.comoResolver ?? 'Verifique se o robô está ligado\ne dentro do alcance',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: impedimento == null ? Colors.white24 : Colors.white54,
-              fontSize: 13,
-            ),
+            style: const TextStyle(color: AppColors.textoFraco, fontSize: 13),
           ),
         ],
       ),
