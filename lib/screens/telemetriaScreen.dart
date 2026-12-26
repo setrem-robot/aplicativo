@@ -258,12 +258,12 @@ class _AbaAgora extends StatelessWidget {
             ),
             // O filtro só esconde cartões; não refaz a consulta. O estado já
             // veio inteiro da API, e trocar de fonte é instantâneo.
-            construir: (context, estado) => estado.vazio
+            construir: (context, estado, desde) => estado.vazio
                 ? const SemDados(mensagem: 'Nenhuma telemetria ainda')
                 : AnimatedBuilder(
                     animation: filtro,
                     builder: (context, _) =>
-                        PainelEstado(estado: estado, fontes: filtro.fontes),
+                        PainelEstado(estado: estado.depoisDe(desde), fontes: filtro.fontes),
                   ),
           ),
         ),
@@ -287,7 +287,7 @@ class _AbaTrajeto extends StatelessWidget {
         detalhe: 'O GPS ainda não está instalado no robô. Quando estiver, o '
             'trajeto aparece aqui sozinho — nada precisa mudar no app.',
       ),
-      construir: (context, pontos) => MapaTrajeto(pontos: pontos),
+      construir: (context, pontos, _) => MapaTrajeto(pontos: pontos),
     );
   }
 }
@@ -443,7 +443,7 @@ class _CartaoGrafico extends StatelessWidget {
                 detalhe: 'Tente uma janela maior, ou confira se o robô estava '
                     'ligado e publicando.',
               ),
-              construir: (context, pontos) => GraficoSerie(
+              construir: (context, pontos, _) => GraficoSerie(
                 pontos: pontos,
                 unidade: grandeza.unidade,
                 cor: cor,
@@ -486,7 +486,7 @@ class _AbaEventos extends StatelessWidget {
                       : 'Nada dessas fontes nos últimos 90 dias. Marque "todas" '
                           'para conferir se o robô publicou alguma coisa.',
                 ),
-                construir: (context, eventos) => ListaEventos(eventos: eventos),
+                construir: (context, eventos, _) => ListaEventos(eventos: eventos),
               );
             },
           ),

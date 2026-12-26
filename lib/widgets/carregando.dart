@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
 import '../services/telemetryApi.dart';
+import 'frescor.dart';
 
 /// O ciclo "carregando → deu certo → deu errado", e depois **ao vivo**.
 ///
@@ -33,7 +34,9 @@ class Carregando<T> extends StatefulWidget {
   /// O que pedir à API. Chamado no primeiro build e a cada atualização.
   final Future<T> Function() buscar;
 
-  final Widget Function(BuildContext context, T dados) construir;
+  /// Recebe também há quanto tempo os [dados] chegaram: sem rede, eles ficam na
+  /// tela, e quem mostra idade precisa somar esse tempo.
+  final Widget Function(BuildContext context, T dados, Duration desde) construir;
 
   /// Mostrado quando a busca deu certo mas não veio nada. Sem isto, "ainda não
   /// há telemetria" e "a consulta falhou" ficariam com a mesma cara — e são
@@ -46,6 +49,11 @@ class Carregando<T> extends StatefulWidget {
   /// olhando, e cada busca é tráfego de celular e uma consulta no banco.
   final Duration? atualizarACada;
 
+  /// O relógio, trocável no teste. É o do sistema, e não um cronômetro, porque
+  /// o cronômetro para com o celular dormindo.
+  @visibleForTesting
+  static DateTime Function() agora = DateTime.now;
+
   @override
   State<Carregando<T>> createState() => CarregandoState<T>();
 }
@@ -54,6 +62,7 @@ class CarregandoState<T> extends State<Carregando<T>> with WidgetsBindingObserve
   /// A última leitura boa. Fica na tela até chegar outra.
   T? _dados;
   bool _temDados = false;
+  DateTime? _chegouEm;
 
   /// A falha da última busca, se a última falhou.
   Object? _erro;
@@ -88,7 +97,11 @@ class CarregandoState<T> extends State<Carregando<T>> with WidgetsBindingObserve
     if (ativo) {
       // Voltou ao app: o que está na tela pode ter minutos. Busca já, sem
       // esperar a próxima rodada.
-      if (widget.atualizarACada != null) _buscar();
+      if (widget.atualizarACada != null) {
+        // Redesenha antes da resposta: a idade na tela é de quando ele saiu.
+        setState(() {});
+        _buscar();
+      }
       _agendar();
     } else {
       _relogio?.cancel();
@@ -117,6 +130,8 @@ class CarregandoState<T> extends State<Carregando<T>> with WidgetsBindingObserve
     _relogio = Timer.periodic(periodo, (_) {
       // Outra tela por cima (ajustes, por exemplo): espera voltar.
       if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      // A idade anda mesmo que a resposta não venha.
+      setState(() {});
       _buscar();
     });
   }
@@ -132,6 +147,7 @@ class CarregandoState<T> extends State<Carregando<T>> with WidgetsBindingObserve
       setState(() {
         _dados = dados;
         _temDados = true;
+        _chegouEm = Carregando.agora();
         _erro = null;
       });
     } catch (erro) {
@@ -147,6 +163,17 @@ class CarregandoState<T> extends State<Carregando<T>> with WidgetsBindingObserve
     if (erro == null) return false;
     if (!_temDados) return true;
     return erro is ErroApi && !erro.podeTentarDeNovo;
+  }
+
+  Duration get _desde {
+    final passou = Carregando.agora().difference(_chegouEm!);
+    return passou.isNegative ? Duration.zero : passou;
+  }
+
+  /// Uma falha isolada não avisa nada: a rodada seguinte costuma resolver.
+  bool get _atrasado {
+    final periodo = widget.atualizarACada;
+    return _erro != null && (periodo == null || _desde >= periodo * 2);
   }
 
   @override
@@ -172,13 +199,54 @@ class CarregandoState<T> extends State<Carregando<T>> with WidgetsBindingObserve
       );
     }
     final dados = _dados as T;
-    if (widget.vazio != null && _pareceVazio(dados)) {
-      return _Centralizado(child: widget.vazio!(context));
-    }
-    return widget.construir(context, dados);
+    final vazio = widget.vazio != null && _pareceVazio(dados);
+    return Column(
+      children: [
+        if (_atrasado) _SemAtualizar(desde: _desde, erro: _erro!),
+        Expanded(
+          child: vazio
+              ? _Centralizado(child: widget.vazio!(context))
+              : widget.construir(context, dados, _desde),
+        ),
+      ],
+    );
   }
 
   bool _pareceVazio(T dados) => dados is Iterable && dados.isEmpty;
+}
+
+/// A faixa que diz que o conteúdo abaixo parou no tempo, e por quê.
+class _SemAtualizar extends StatelessWidget {
+  const _SemAtualizar({required this.desde, required this.erro});
+
+  final Duration desde;
+  final Object erro;
+
+  @override
+  Widget build(BuildContext context) {
+    final erro = this.erro;
+    final motivo = erro is ErroApi ? erro.mensagem : 'algo deu errado ao falar com a API';
+    final tempo = desde.inSeconds < 10 ? '' : ' ${idadeEmTexto(desde)}';
+    return Container(
+      width: double.infinity,
+      color: AppColors.atencao.withValues(alpha: 0.12),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.medium, vertical: 7),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off_rounded, size: 14, color: AppColors.atencao),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'sem atualizar$tempo · $motivo',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.meta.copyWith(color: AppColors.atencao),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Centralizado extends StatelessWidget {

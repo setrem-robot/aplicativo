@@ -86,6 +86,10 @@ class LeituraAtual {
     );
   }
 
+  /// A mesma leitura, vista [tempo] depois de ter chegado ao app.
+  LeituraAtual depoisDe(Duration tempo) =>
+      LeituraAtual(tipo: tipo, instante: instante, idade: idade + tempo, dados: dados);
+
   /// Um campo do payload como número, ou `null` se não vier ou não for número.
   double? numero(String campo) => _numero(dados[campo]);
 
@@ -117,10 +121,26 @@ class LeituraAtual {
 
 /// O estado do robô agora: a última leitura de cada tipo.
 class EstadoRobo {
-  const EstadoRobo({required this.geradoEm, required this.itens});
+  const EstadoRobo({
+    required this.geradoEm,
+    required this.itens,
+    this.semNoticias = Duration.zero,
+  });
 
   final DateTime geradoEm;
   final Map<String, LeituraAtual> itens;
+
+  /// Há quanto tempo o app não consegue uma resposta nova da API. É outra coisa
+  /// que a idade dos dados: aqui quem está sem rede pode ser o celular.
+  final Duration semNoticias;
+
+  /// O mesmo estado, visto [tempo] depois de ter chegado: tudo envelhece junto.
+  /// Sem isto, a última resposta ficaria "de agora" enquanto a rede não volta.
+  EstadoRobo depoisDe(Duration tempo) => EstadoRobo(
+    geradoEm: geradoEm,
+    semNoticias: tempo,
+    itens: {for (final e in itens.entries) e.key: e.value.depoisDe(tempo)},
+  );
 
   LeituraAtual? get gps => itens['gps'];
   LeituraAtual? get bateria => itens['bateria'];

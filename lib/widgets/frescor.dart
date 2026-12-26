@@ -43,6 +43,19 @@ enum Frescor {
   };
 }
 
+/// "agora", "há 3 min", "há 2 h", "há 5 d".
+///
+/// Arredondado de propósito: a diferença entre 42 e 43 segundos não muda
+/// decisão nenhuma, e um número que muda a cada segundo puxa o olho para o
+/// lugar errado da tela.
+String idadeEmTexto(Duration idade) {
+  if (idade.inSeconds < 10) return 'agora';
+  if (idade.inSeconds < 60) return 'há ${idade.inSeconds}s';
+  if (idade.inMinutes < 60) return 'há ${idade.inMinutes} min';
+  if (idade.inHours < 24) return 'há ${idade.inHours} h';
+  return 'há ${idade.inDays} d';
+}
+
 /// O ponto que pulsa enquanto o dado é recente.
 ///
 /// Só o [Frescor.vivo] anima. Um ponto que pulsasse sempre viraria enfeite —

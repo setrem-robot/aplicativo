@@ -215,19 +215,6 @@ class _Cartao extends StatelessWidget {
   }
 }
 
-/// "agora", "há 3 min", "há 2 h", "há 5 d".
-///
-/// Arredondado de propósito: a diferença entre 42 e 43 segundos não muda
-/// decisão nenhuma, e um número que muda a cada segundo puxa o olho para o
-/// lugar errado da tela.
-String idadeEmTexto(Duration idade) {
-  if (idade.inSeconds < 10) return 'agora';
-  if (idade.inSeconds < 60) return 'há ${idade.inSeconds}s';
-  if (idade.inMinutes < 60) return 'há ${idade.inMinutes} min';
-  if (idade.inHours < 24) return 'há ${idade.inHours} h';
-  return 'há ${idade.inDays} d';
-}
-
 class _SemLeitura extends StatelessWidget {
   const _SemLeitura({required this.oQueFalta});
 
@@ -264,12 +251,18 @@ class _Cabecalho extends StatelessWidget {
     final frescor =
         maisFresca == null ? Frescor.parado : Frescor.da(maisFresca.idade);
 
-    final titulo = switch (frescor) {
+    // Sem resposta da API, o silêncio pode ser do celular: acusar o robô seria
+    // chutar.
+    final semContato = Frescor.da(estado.semNoticias) != Frescor.vivo;
+
+    final titulo = semContato ? 'O app está sem contato' : switch (frescor) {
       Frescor.vivo => 'Atlas está publicando',
       Frescor.morno => 'Sem publicar há pouco',
       Frescor.parado => 'Atlas está em silêncio',
     };
-    final detalhe = switch (frescor) {
+    final detalhe = semContato
+        ? 'não dá para saber se a Atlas está publicando agora'
+        : switch (frescor) {
       Frescor.vivo => 'os dados abaixo são de agora',
       Frescor.morno => 'os dados abaixo ainda valem, mas não são de agora',
       Frescor.parado => 'os dados abaixo são o último que se soube dele',
@@ -277,7 +270,7 @@ class _Cabecalho extends StatelessWidget {
 
     return Row(
       children: [
-        PulsoFrescor(frescor: frescor, tamanho: 9),
+        PulsoFrescor(frescor: semContato ? Frescor.morno : frescor, tamanho: 9),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -286,7 +279,7 @@ class _Cabecalho extends StatelessWidget {
               Text(
                 titulo,
                 style: TextStyle(
-                  color: frescor.cor,
+                  color: semContato ? AppColors.atencao : frescor.cor,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
