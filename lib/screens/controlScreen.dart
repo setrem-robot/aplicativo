@@ -25,37 +25,45 @@ class ControlScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: robot,
       builder: (context, _) {
-        return Scaffold(
-          body: Stack(
-            children: [
-              const BrandGlow(alignment: Alignment(0, 0.35)),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.large,
-                    vertical: 20,
-                  ),
-                  child: Column(
-                    children: [
-                      _TopBar(robot: robot),
-                      const SizedBox(height: 20),
-                      _StatusCard(robot: robot),
-                      const SizedBox(height: 14),
-                      _IaSwitchCard(robot: robot),
-                      const Spacer(),
-                      DirectionPad(
-                        enabled: robot.isConnected,
-                        onPress: robot.send,
-                        onRelease: () => robot.send(RobotCommand.stop),
-                      ),
-                      const Spacer(),
-                      const _CommandLegend(),
-                      const SizedBox(height: AppSpacing.medium),
-                    ],
+        return PopScope(
+          // Sair da tela por qualquer caminho -- o botao daqui, o voltar do
+          // Android, o gesto do iOS -- larga o robo. Sem isto o link ficava de
+          // pe sem ninguem com o STOP na mao.
+          onPopInvokedWithResult: (saiu, _) {
+            if (saiu) robot.disconnect();
+          },
+          child: Scaffold(
+            body: Stack(
+              children: [
+                const BrandGlow(alignment: Alignment(0, 0.35)),
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.large,
+                      vertical: 20,
+                    ),
+                    child: Column(
+                      children: [
+                        _TopBar(robot: robot),
+                        const SizedBox(height: 20),
+                        _StatusCard(robot: robot),
+                        const SizedBox(height: 14),
+                        _IaSwitchCard(robot: robot),
+                        const Spacer(),
+                        DirectionPad(
+                          enabled: robot.isConnected,
+                          onPress: robot.send,
+                          onRelease: () => robot.send(RobotCommand.stop),
+                        ),
+                        const Spacer(),
+                        const _CommandLegend(),
+                        const SizedBox(height: AppSpacing.medium),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -69,13 +77,6 @@ class _TopBar extends StatelessWidget {
 
   final RobotConnection robot;
 
-  Future<void> _disconnect(BuildContext context) async {
-    final navigator = Navigator.of(context);
-    await robot.disconnect();
-    // `pop` devolve para a tela de conexao, que continua viva por baixo.
-    if (navigator.canPop()) navigator.pop();
-  }
-
   @override
   Widget build(BuildContext context) {
     final connected = robot.isConnected;
@@ -83,7 +84,9 @@ class _TopBar extends StatelessWidget {
     return Row(
       children: [
         AppCard(
-          onTap: () => _disconnect(context),
+          // Volta para a tela de conexao, que continua viva por baixo; quem
+          // desconecta e o PopScope da tela.
+          onTap: () => Navigator.of(context).maybePop(),
           padding: const EdgeInsets.all(10),
           child: const Icon(
             Icons.bluetooth_disabled,

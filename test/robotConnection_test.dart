@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:robot_controller/models/robotCommand.dart';
+import 'package:robot_controller/screens/controlScreen.dart';
 import 'package:robot_controller/services/robotConnection.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -346,4 +348,37 @@ void main() {
     expect(robo.tx.escutado, isFalse);
     expect(outro.rx.comandos, isEmpty);
   });
+
+  for (final (nome, sair) in <(String, Future<void> Function(WidgetTester))>[
+    ('voltar do Android', (t) => t.binding.handlePopRoute()),
+    ('botao da tela', (t) => t.tap(find.byIcon(Icons.bluetooth_disabled))),
+  ]) {
+    testWidgets('sair do controle pelo $nome desconecta', (tester) async {
+      tester.view.physicalSize = const Size(
+        600,
+        1000,
+      ); // a fonte de teste e larga
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await conexao.connect(robo);
+      final navegador = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(navigatorKey: navegador, home: const Text('inicio')),
+      );
+      unawaited(
+        navegador.currentState!.push(
+          MaterialPageRoute<void>(builder: (_) => const ControlScreen()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      await sair(tester);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('inicio'), findsOneWidget);
+      expect(conexao.isConnected, isFalse);
+      expect(robo.desconexoes, 1);
+    });
+  }
 }
