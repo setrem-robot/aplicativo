@@ -274,7 +274,9 @@ class _Resumo extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             '${pontos.length} pontos · último: ${horaOuData(ultimo.instante)}',
-            style: AppText.meta,
+            // O mapa claro passa um pouco por baixo do cartão: o tom de `meta`
+            // ficaria abaixo de 4,5:1 aqui.
+            style: AppText.meta.copyWith(color: AppColors.textoFraco),
           ),
         ],
       ),

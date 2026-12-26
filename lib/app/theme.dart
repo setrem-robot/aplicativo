@@ -34,7 +34,8 @@ class AppColors {
   /// solto é o que impede a tela de ganhar um quarto tom por descuido.
   static const Color texto = Color(0xFFEAF0F5);
   static const Color textoFraco = Color(0xFF9AA6B8);
-  static const Color textoApagado = Color(0xFF5F6B80);
+  /// O mais fraco que ainda se lê: 4,52:1 sobre [surfaceAlta].
+  static const Color textoApagado = Color(0xFF7C889C);
 
   /// Pontas claras o bastante para o fundo preto; texto em cima precisa ser
   /// escuro (veja [onBrand]).

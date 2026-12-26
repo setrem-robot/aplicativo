@@ -35,6 +35,10 @@ enum Frescor {
     Frescor.parado => AppColors.parado,
   };
 
+  /// A [cor] para texto: o cinza de "parado" serve a ponto e traço, mas não se
+  /// lê como letra.
+  Color get corTexto => this == Frescor.parado ? AppColors.textoApagado : cor;
+
   /// Quanto o valor perde de presença. Recuar é o ponto: o número velho
   /// continua legível, mas para de disputar a atenção com o que está vivo.
   double get opacidade => switch (this) {

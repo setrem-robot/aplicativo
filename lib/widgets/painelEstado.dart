@@ -189,7 +189,7 @@ class _Cartao extends StatelessWidget {
                           if (atual != null) ...[
                             Text(
                               idadeEmTexto(atual.idade),
-                              style: AppText.meta.copyWith(color: frescor.cor),
+                              style: AppText.meta.copyWith(color: frescor.corTexto),
                             ),
                             const SizedBox(width: 4),
                             PulsoFrescor(frescor: frescor, tamanho: 6),
@@ -277,7 +277,7 @@ class _Cabecalho extends StatelessWidget {
               Text(
                 titulo,
                 style: TextStyle(
-                  color: semContato ? AppColors.atencao : frescor.cor,
+                  color: semContato ? AppColors.atencao : frescor.corTexto,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
