@@ -53,4 +53,9 @@ void main() {
     await _mostrar(tester, {'bateria': _item(-3)});
     expect(find.text('agora'), findsOneWidget);
   });
+
+  testWidgets('em silêncio, fala da Atlas no feminino', (tester) async {
+    await _mostrar(tester, {'sistema': _item(90000)});
+    expect(find.text('os dados abaixo são o último que se soube dela'), findsOneWidget);
+  });
 }

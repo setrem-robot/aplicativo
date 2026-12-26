@@ -263,7 +263,7 @@ class _Cabecalho extends StatelessWidget {
         : switch (frescor) {
       Frescor.vivo => 'os dados abaixo são de agora',
       Frescor.morno => 'os dados abaixo ainda valem, mas não são de agora',
-      Frescor.parado => 'os dados abaixo são o último que se soube dele',
+      Frescor.parado => 'os dados abaixo são o último que se soube dela',
     };
 
     return Row(
