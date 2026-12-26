@@ -73,6 +73,11 @@ class RobotConnection extends ChangeNotifier {
   /// [send] para o porque.
   Timer? _repeater;
 
+  /// O numero do ultimo pedido de movimento. Uma escrita demora, e enquanto ela
+  /// nao termina o dedo pode subir ou a conexao cair; quem volta dela com um
+  /// numero antigo sabe que ja nao manda em nada.
+  int _pedido = 0;
+
   /// De quanto em quanto tempo repetir. O lado do robo para os motores depois
   /// de 1 s sem noticias, entao isto da margem para tres repeticoes perdidas.
   static const _repeatInterval = Duration(milliseconds: 300);
@@ -187,11 +192,14 @@ class RobotConnection extends ChangeNotifier {
   /// Payload `{"cmd":"F"}\n` -- a ponte BLE do robo espera exatamente esse
   /// formato; mudou aqui, muda la tambem.
   Future<void> send(RobotCommand command) async {
-    _repeater?.cancel();
-    _repeater = null;
+    _stopRepeating();
+    final pedido = _pedido;
 
     final enviou = await _write(command);
-    if (!enviou) return;
+    // Chegou um pedido mais novo durante a escrita (o STOP, quase sempre): sem
+    // esta conferencia o FRENTE atrasado ligaria a repeticao depois dele, e o
+    // robo seguiria andando com o dedo fora da tela.
+    if (!enviou || pedido != _pedido) return;
 
     _lastCommand = command;
     notifyListeners();
@@ -278,7 +286,9 @@ class RobotConnection extends ChangeNotifier {
     return true;
   }
 
+  /// Encerra o movimento em vigor, inclusive o que ainda esta sendo escrito.
   void _stopRepeating() {
+    _pedido++;
     _repeater?.cancel();
     _repeater = null;
   }

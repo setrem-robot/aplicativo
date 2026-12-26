@@ -1,0 +1,201 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:robot_controller/models/robotCommand.dart';
+import 'package:robot_controller/services/robotConnection.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Um robo de mentira, do tamanho do que o [RobotConnection] usa.
+///
+/// A escrita imita o `flutter_blue_plus`: uma por vez, na ordem de chegada. Com
+/// [segurar] ligado, cada uma so termina quando o teste chama [concluir] -- e
+/// assim que se poe o radio "congestionado".
+class _Rx extends Fake implements BluetoothCharacteristic {
+  @override
+  Guid get uuid => RobotBleIds.rxCharacteristicUuid;
+
+  final enviados = <String>[];
+  final _fila = <(String, Completer<void>)>[];
+  bool segurar = false;
+  bool falhar = false;
+
+  @override
+  Future<void> write(
+    List<int> value, {
+    bool withoutResponse = false,
+    bool allowLongWrite = false,
+    int timeout = 15,
+  }) async {
+    final linha = utf8.decode(value).trim();
+    if (falhar) throw Exception('radio falhou');
+    if (!segurar) {
+      enviados.add(linha);
+      return;
+    }
+    final fim = Completer<void>();
+    _fila.add((linha, fim));
+    return fim.future;
+  }
+
+  int get esperando => _fila.length;
+
+  void concluir() {
+    final (linha, fim) = _fila.removeAt(0);
+    enviados.add(linha);
+    fim.complete();
+  }
+
+  /// So as letras de direcao, sem o switch de IA que vai ao conectar.
+  String get comandos => [
+    for (final e in enviados)
+      if (jsonDecode(e)['cmd'] != null) jsonDecode(e)['cmd'],
+  ].join();
+}
+
+class _Tx extends Fake implements BluetoothCharacteristic {
+  final _dados = StreamController<List<int>>.broadcast();
+
+  @override
+  Guid get uuid => RobotBleIds.txCharacteristicUuid;
+
+  @override
+  Future<bool> setNotifyValue(
+    bool notify, {
+    int timeout = 15,
+    bool forceIndications = false,
+  }) async => true;
+
+  @override
+  Stream<List<int>> get onValueReceived => _dados.stream;
+
+  bool get escutado => _dados.hasListener;
+}
+
+class _Servico extends Fake implements BluetoothService {
+  _Servico(this.characteristics);
+
+  @override
+  final List<BluetoothCharacteristic> characteristics;
+
+  @override
+  Guid get uuid => RobotBleIds.serviceUuid;
+}
+
+class _Robo extends Fake implements BluetoothDevice {
+  final rx = _Rx();
+  final tx = _Tx();
+  final estado = StreamController<BluetoothConnectionState>.broadcast();
+  int desconexoes = 0;
+  bool semServico = false;
+
+  /// Quando existe, `disconnect` so termina junto com ele.
+  Completer<void>? prenderDesconexao;
+
+  @override
+  String get platformName => 'Atlas';
+
+  @override
+  DeviceIdentifier get remoteId => const DeviceIdentifier('00:00:00:00:00:01');
+
+  @override
+  Stream<BluetoothConnectionState> get connectionState => estado.stream;
+
+  @override
+  Future<void> connect({
+    required License license,
+    Duration timeout = const Duration(seconds: 35),
+    int? mtu = 512,
+    bool autoConnect = false,
+  }) async {}
+
+  @override
+  Future<List<BluetoothService>> discoverServices({
+    bool subscribeToServicesChanged = true,
+    int timeout = 15,
+  }) async => semServico
+      ? []
+      : [
+          _Servico([rx, tx]),
+        ];
+
+  @override
+  Future<void> disconnect({
+    int timeout = 35,
+    bool queue = true,
+    int androidDelay = 2000,
+  }) async {
+    desconexoes++;
+    await prenderDesconexao?.future;
+  }
+
+  void cair() => estado.add(BluetoothConnectionState.disconnected);
+}
+
+void main() {
+  final conexao = RobotConnection.instance;
+  late _Robo robo;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    robo = _Robo();
+  });
+
+  tearDown(() => conexao.disconnect());
+
+  const passo = Duration(milliseconds: 300);
+
+  testWidgets('segurar repete o comando; soltar para', (tester) async {
+    await conexao.connect(robo);
+    await conexao.send(RobotCommand.forward);
+    await tester.pump(passo);
+    await tester.pump(passo);
+    expect(robo.rx.comandos, 'FFF');
+
+    await conexao.send(RobotCommand.stop);
+    await tester.pump(passo * 5);
+    expect(robo.rx.comandos, 'FFFS');
+    expect(conexao.lastCommand, RobotCommand.stop);
+  });
+
+  testWidgets('STOP com o FRENTE ainda no radio nao religa o movimento', (
+    tester,
+  ) async {
+    await conexao.connect(robo);
+    robo.rx.segurar = true;
+
+    unawaited(conexao.send(RobotCommand.forward));
+    await tester.pump();
+    unawaited(conexao.send(RobotCommand.stop));
+    await tester.pump();
+    robo.rx.concluir(); // o F termina depois de o dedo ja ter subido
+    await tester.pump();
+    robo.rx.concluir(); // e o S em seguida
+    await tester.pump();
+
+    robo.rx.segurar = false;
+    await tester.pump(passo * 5);
+    expect(robo.rx.comandos, 'FS');
+    expect(conexao.lastCommand, RobotCommand.stop);
+  });
+
+  testWidgets('queda no meio da escrita nao deixa movimento para a volta', (
+    tester,
+  ) async {
+    await conexao.connect(robo);
+    robo.rx.segurar = true;
+    unawaited(conexao.send(RobotCommand.forward));
+    await tester.pump();
+    robo.cair();
+    await tester.pump();
+    robo.rx.concluir();
+    await tester.pump();
+    expect(conexao.isConnected, isFalse);
+
+    final outro = _Robo();
+    await conexao.connect(outro);
+    await tester.pump(passo * 5);
+    expect(outro.rx.comandos, isEmpty, reason: 'ninguem apertou nada');
+  });
+}
