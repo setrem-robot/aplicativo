@@ -238,8 +238,6 @@ class _SemAtualizar extends StatelessWidget {
           Expanded(
             child: Text(
               'sem atualizar$tempo · $motivo',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: AppText.meta.copyWith(color: AppColors.atencao),
             ),
           ),

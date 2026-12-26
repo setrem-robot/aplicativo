@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:robot_controller/models/telemetria.dart';
 import 'package:robot_controller/services/telemetryApi.dart';
@@ -66,5 +67,36 @@ void main() {
     await avancar(const Duration(seconds: 5));
     expect(find.text('agora'), findsOneWidget);
     expect(find.textContaining('sem atualizar'), findsNothing);
+  });
+
+  testWidgets('em tela estreita com letra grande, o motivo aparece inteiro', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    const motivo = 'não consegui falar com a API: confira o endereço nos ajustes '
+        'e se o celular está com internet';
+    var semRede = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Carregando<EstadoRobo>(
+            buscar: () async => semRede ? throw const ErroApi(motivo) : estado,
+            atualizarACada: const Duration(seconds: 5),
+            construir: (_, __, ___) => const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    semRede = true;
+    passou = const Duration(minutes: 12);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+
+    final texto = tester.renderObject<RenderParagraph>(find.textContaining(motivo));
+    expect(texto.didExceedMaxLines, isFalse);
   });
 }
