@@ -92,6 +92,9 @@ class RobotConnection extends ChangeNotifier {
   /// Quantas vezes o STOP vai de novo depois da primeira.
   static const _reforcosDoStop = 2;
 
+  /// Quanto o fechamento do link espera pelo ultimo STOP.
+  static const _limiteUltimoStop = Duration(milliseconds: 300);
+
   /// `null` = sem erro.
   String? _lastError;
   String? get lastError => _lastError;
@@ -342,13 +345,31 @@ class RobotConnection extends ChangeNotifier {
     _repeater = null;
   }
 
+  /// Larga o robo: manda um ultimo STOP e fecha o link.
   Future<void> disconnect() async {
+    final rx = _rxCharacteristic;
     // Primeiro solta tudo, depois espera o radio: fechar o link pode levar
     // segundos, e um toque nesse meio-tempo ligaria uma repeticao que
     // sobreviveria ate a proxima conexao.
     final device = _soltar();
     notifyListeners();
-    if (device != null) await _fechar(device);
+    if (device != null) await _fechar(device, antes: _ultimoStop(rx));
+  }
+
+  /// O STOP de quem sai com o dedo no botao. Vai direto na caracteristica
+  /// porque a conexao ja foi solta, e desiste em [_limiteUltimoStop]: com o
+  /// radio preso, fechar o link logo e o que faz o robo parar.
+  Future<void> _ultimoStop(BluetoothCharacteristic? rx) async {
+    try {
+      await rx
+          ?.write(
+            utf8.encode('{"cmd":"${RobotCommand.stop.code}"}\n'),
+            withoutResponse: true,
+          )
+          .timeout(_limiteUltimoStop);
+    } catch (e) {
+      debugPrint('O ultimo STOP nao saiu: $e');
+    }
   }
 
   /// Esquece a conexao atual, sem tocar no radio. Devolve o aparelho que
@@ -373,17 +394,18 @@ class RobotConnection extends ChangeNotifier {
   }
 
   /// Fecha o link de verdade. `queue: false` passa na frente das escritas
-  /// presas, que esperariam ate 15 s.
-  Future<void> _fechar(BluetoothDevice device) {
+  /// presas, que esperariam ate 15 s. [antes] e o que ainda precisa sair por ele.
+  Future<void> _fechar(BluetoothDevice device, {Future<void>? antes}) {
     late final Future<void> este;
-    este = _desligar(device).whenComplete(() {
+    este = _desligar(device, antes).whenComplete(() {
       if (identical(_fechando, este)) _fechando = null;
     });
     return _fechando = este;
   }
 
-  Future<void> _desligar(BluetoothDevice device) async {
+  Future<void> _desligar(BluetoothDevice device, Future<void>? antes) async {
     try {
+      if (antes != null) await antes;
       await device.disconnect(queue: false);
     } catch (e) {
       debugPrint('Falha ao fechar o link: $e');

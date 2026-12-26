@@ -90,6 +90,9 @@ class _Robo extends Fake implements BluetoothDevice {
   final tx = _Tx();
   final estado = StreamController<BluetoothConnectionState>.broadcast();
   int desconexoes = 0;
+
+  /// O que o robo ja tinha recebido quando o link foi fechado.
+  String? comandosAoFechar;
   bool semServico = false;
 
   /// Quando existe, `disconnect` so termina junto com ele.
@@ -129,6 +132,7 @@ class _Robo extends Fake implements BluetoothDevice {
     int androidDelay = 2000,
   }) async {
     desconexoes++;
+    comandosAoFechar = rx.comandos;
     final fim = prenderDesconexao;
     // Concluido, nem espera: ele e do relogio falso do teste, que ja parou
     // quando o tearDown desconecta.
@@ -226,6 +230,7 @@ void main() {
     robo.rx.concluir();
     await tester.pump();
     expect(robo.rx.comandos, 'FFS');
+    robo.rx.segurar = false;
     await conexao.disconnect();
   });
 
@@ -305,6 +310,32 @@ void main() {
     expect(outro.rx.comandos, isEmpty, reason: 'ninguem apertou nada');
   });
 
+  testWidgets('desconectar com a escrita presa espera so 300 ms pelo STOP', (
+    tester,
+  ) async {
+    await conexao.connect(robo);
+    robo.rx.segurar = true;
+    unawaited(conexao.send(RobotCommand.forward));
+    await tester.pump();
+    unawaited(conexao.disconnect());
+    expect(conexao.isConnected, isFalse, reason: 'a tela nao espera o radio');
+
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(robo.desconexoes, 0);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(robo.desconexoes, 1);
+  });
+
+  testWidgets('STOP que falha na saida nao impede fechar o link', (
+    tester,
+  ) async {
+    await conexao.connect(robo);
+    robo.rx.falhar = true;
+    await conexao.disconnect();
+    expect(robo.desconexoes, 1);
+  });
+
   testWidgets('conexao que falha no meio nao deixa escuta nem link aberto', (
     tester,
   ) async {
@@ -365,7 +396,9 @@ void main() {
     ('voltar do Android', (t) => t.binding.handlePopRoute()),
     ('botao da tela', (t) => t.tap(find.byIcon(Icons.bluetooth_disabled))),
   ]) {
-    testWidgets('sair do controle pelo $nome desconecta', (tester) async {
+    testWidgets('sair do controle pelo $nome manda STOP e desconecta', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(
         600,
         1000,
@@ -385,12 +418,23 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
 
+      // O dedo continua no botao enquanto a tela sai.
+      final dedo = await tester.startGesture(
+        tester.getCenter(find.byIcon(RobotCommand.forward.icon).first),
+      );
+      await tester.pump();
+      expect(robo.rx.comandos, 'F');
+
       await sair(tester);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('inicio'), findsOneWidget);
       expect(conexao.isConnected, isFalse);
       expect(robo.desconexoes, 1);
+      expect(robo.comandosAoFechar, endsWith('S'));
+      await dedo.up();
+      await tester.pump(passo * 5);
+      expect(robo.rx.comandos, robo.comandosAoFechar);
     });
   }
 }
