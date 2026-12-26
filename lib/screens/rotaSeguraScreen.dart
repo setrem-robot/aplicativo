@@ -126,7 +126,10 @@ class _RotaSeguraScreenState extends State<RotaSeguraScreen> {
     setState(() => _enviando = false);
     _avisar(
       ok
-          ? 'Rota enviada ao robô (${_pontos.length} pontos).'
+          // Nenhum servico do robo usa a rota ainda; dizer so "enviada" faria
+          // alguem confiar numa cerca que nao existe.
+          ? 'Rota enviada (${_pontos.length} pontos), mas o robô ainda não a '
+                'segue nem respeita a área segura.'
           : 'Não consegui enviar — verifique a conexão com o robô.',
       erro: !ok,
     );
