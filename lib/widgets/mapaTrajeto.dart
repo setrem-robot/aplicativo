@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -24,6 +26,7 @@ class MapaTrajeto extends StatefulWidget {
 
 class _MapaTrajetoState extends State<MapaTrajeto> {
   final MapController _controle = MapController();
+  final GlobalKey _resumo = GlobalKey();
 
   /// Se a câmera já foi enquadrada no trajeto.
   ///
@@ -85,8 +88,14 @@ class _MapaTrajetoState extends State<MapaTrajeto> {
         ),
         Positioned(
           left: AppSpacing.medium,
+          right: AppSpacing.medium,
           top: AppSpacing.medium,
-          child: _Resumo(pontos: widget.pontos),
+          // O `Align` deixa o cartão do tamanho do texto; o `right` só impede
+          // que ele passe da tela com letra grande.
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: _Resumo(key: _resumo, pontos: widget.pontos),
+          ),
         ),
         Positioned(
           right: AppSpacing.medium,
@@ -116,12 +125,18 @@ class _MapaTrajetoState extends State<MapaTrajeto> {
       _controle.move(caminho.first, 17);
       return;
     }
+    // O trajeto começa abaixo do cartão, com espaço para meio marcador (28). O
+    // cartão é medido porque cresce com a letra do celular; numa tela baixa, a
+    // metade dela é o limite, para sobrar mapa.
+    final cartao = _resumo.currentContext?.size?.height ?? 0;
+    final topo = min(
+      AppSpacing.medium + cartao + 28,
+      _controle.camera.nonRotatedSize.height / 2,
+    );
     _controle.fitCamera(
       CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(caminho),
-        // Margem para os pinos e o cartão de resumo não ficarem em cima da
-        // borda do trajeto.
-        padding: const EdgeInsets.all(48),
+        padding: EdgeInsets.fromLTRB(48, topo, 48, 48),
       ),
     );
   }
@@ -214,7 +229,7 @@ class _Pino extends StatelessWidget {
 }
 
 class _Resumo extends StatelessWidget {
-  const _Resumo({required this.pontos});
+  const _Resumo({super.key, required this.pontos});
 
   final List<PontoTrajeto> pontos;
 
@@ -247,6 +262,7 @@ class _Resumo extends StatelessWidget {
           const Text('PERCURSO', style: AppText.sobrancelha),
           const SizedBox(height: 6),
           Row(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
