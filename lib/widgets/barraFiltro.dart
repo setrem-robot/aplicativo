@@ -106,16 +106,10 @@ class BarraFontes extends StatelessWidget {
   }
 
   /// "Pi + GPS": as fontes marcadas, curtas. Serve de sugestão de nome.
-  String _sugestao() {
-    const curtos = {
-      Fonte.sistema: 'Pi',
-      Fonte.bateria: 'Bateria',
-      Fonte.gps: 'GPS',
-      Fonte.motores: 'Motores',
-      Fonte.wifi: 'Rede',
-    };
-    return [for (final f in Fonte.values) if (filtro.fonteMarcada(f)) curtos[f]!].join(' + ');
-  }
+  String _sugestao() => [
+    for (final f in Fonte.values)
+      if (filtro.fonteMarcada(f)) f == Fonte.sistema ? 'Pi' : f.rotulo,
+  ].join(' + ');
 
   Future<void> _confirmarRemocao(BuildContext context, PresetFiltro preset) async {
     final apagar = await showDialog<bool>(

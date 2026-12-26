@@ -177,6 +177,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('salvar este filtro'), findsNothing);
     });
+
+    for (final fonte in Fonte.values) {
+      testWidgets('salvar o filtro sugere um nome para ${fonte.rotulo}', (tester) async {
+        final filtro = FiltroStore.instance;
+        await filtro.carregar();
+        filtro.somenteFonte(fonte);
+        await tester.pumpWidget(
+          MaterialApp(home: Scaffold(body: BarraFontes(filtro: filtro))),
+        );
+
+        await tester.ensureVisible(find.text('salvar este filtro'));
+        await tester.tap(find.text('salvar este filtro'));
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.takeException(), isNull);
+        expect(find.byType(TextField), findsOneWidget);
+        filtro.todasFontes();
+      });
+    }
   });
 }
 
