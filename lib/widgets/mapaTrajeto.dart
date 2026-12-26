@@ -253,21 +253,27 @@ class _Resumo extends StatelessWidget {
 String _hora(DateTime momento) =>
     '${momento.hour.toString().padLeft(2, '0')}:${momento.minute.toString().padLeft(2, '0')}';
 
-/// Soma das distâncias entre pontos consecutivos.
+/// Quanto o robô andou, em metros.
 ///
 /// `Distance()` do latlong2 usa a fórmula de Haversine — leva em conta a
 /// curvatura da Terra. Numa volta de campus a diferença para o cálculo plano é
 /// de centímetros, mas usar a certa não custa nada e não vira uma surpresa se
 /// um dia o robô andar quilômetros.
 double _distanciaTotalMetros(List<PontoTrajeto> pontos) {
-  const calculo = Distance();
+  const calculo = Distance(roundResult: false);
+  // Mede de dois em dois metros, e não de ponto em ponto. O GPS manda uma
+  // posição por segundo: a passo lento cada trecho tem centímetros (o padrão do
+  // latlong2 arredondava todos para zero), e parado o ponto treme no lugar e
+  // somaria metros que ninguém andou.
+  const passo = 2.0;
   var total = 0.0;
-  for (var i = 1; i < pontos.length; i++) {
-    total += calculo.as(
-      LengthUnit.Meter,
-      LatLng(pontos[i - 1].lat, pontos[i - 1].lon),
-      LatLng(pontos[i].lat, pontos[i].lon),
-    );
+  var ancora = LatLng(pontos.first.lat, pontos.first.lon);
+  for (final ponto in pontos.skip(1)) {
+    final aqui = LatLng(ponto.lat, ponto.lon);
+    final trecho = calculo.as(LengthUnit.Meter, ancora, aqui);
+    if (trecho < passo) continue;
+    total += trecho;
+    ancora = aqui;
   }
   return total;
 }
