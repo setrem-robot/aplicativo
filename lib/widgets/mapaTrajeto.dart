@@ -75,7 +75,9 @@ class _MapaTrajetoState extends State<MapaTrajeto> {
                   // volta — senão o anel seria recortado na borda do marcador.
                   width: 56,
                   height: 56,
-                  child: const _Farol(),
+                  child: _ehDeAgora(widget.pontos.last)
+                      ? const _Farol()
+                      : const Center(child: SizedBox.square(dimension: 24, child: _Robo())),
                 ),
               ],
             ),
@@ -123,6 +125,19 @@ class _MapaTrajetoState extends State<MapaTrajeto> {
       ),
     );
   }
+}
+
+/// O anel pulsando diz "ele está aqui agora"; numa posição antiga, mentiria.
+/// Dez minutos, a mesma régua do painel para "parado".
+bool _ehDeAgora(PontoTrajeto ponto) =>
+    Frescor.da(DateTime.now().difference(ponto.instante)) != Frescor.parado;
+
+class _Robo extends StatelessWidget {
+  const _Robo();
+
+  @override
+  Widget build(BuildContext context) =>
+      const _Pino(cor: AppColors.parado, icone: Icons.smart_toy_rounded);
 }
 
 /// O robô na sua última posição, como um farol: o pino fixo no centro e um anel

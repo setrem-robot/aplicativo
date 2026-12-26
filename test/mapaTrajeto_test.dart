@@ -45,4 +45,15 @@ void main() {
     await _mostrar(tester, _pontos(2, (i) => i * 5, fim: DateTime(2026, 3, 7, 14, 5)));
     expect(find.textContaining('07/03 14:05'), findsOneWidget);
   });
+
+  testWidgets('o pino só pulsa quando a posição é recente', (tester) async {
+    await _mostrar(tester, _pontos(2, (i) => i * 5));
+    expect(tester.hasRunningAnimations, isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    final ontem = DateTime.now().subtract(const Duration(days: 1));
+    await _mostrar(tester, _pontos(2, (i) => i * 5, fim: ontem));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.hasRunningAnimations, isFalse);
+  });
 }
