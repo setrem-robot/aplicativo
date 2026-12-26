@@ -185,7 +185,8 @@ Três coisas neste repositório sustentam isso, e todas têm teste:
 1. `send()` liga o timer só para comandos de movimento — `stop` não se repete.
 2. `_handleDrop()` cancela o timer quando a conexão cai. Sem isso, ele
    continuaria acordando para escrever numa característica que não existe mais,
-   uma vez a cada 300 ms, para sempre.
+   uma vez a cada 300 ms, para sempre. Ele também fecha o link: só assim o robô
+   percebe que ficou sem controle e para.
 3. `_PadButtonState.dispose()` avisa que soltou quando o botão sai da tela com o
    dedo ainda apertado.
 

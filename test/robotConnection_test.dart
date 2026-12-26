@@ -241,4 +241,16 @@ void main() {
     await tester.pump(passo * 5);
     expect(robo.rx.comandos, 'FS');
   });
+
+  testWidgets('falha ao escrever fecha o link, para o robo saber e parar', (
+    tester,
+  ) async {
+    await conexao.connect(robo);
+    robo.rx.falhar = true;
+    await conexao.send(RobotCommand.forward);
+    await tester.pump();
+
+    expect(conexao.isConnected, isFalse);
+    expect(robo.desconexoes, 1);
+  });
 }

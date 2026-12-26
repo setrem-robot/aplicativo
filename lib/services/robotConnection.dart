@@ -284,7 +284,13 @@ class RobotConnection extends ChangeNotifier {
       await characteristic.write(utf8.encode('$linhaJson\n'), withoutResponse: true);
       return true;
     } catch (e) {
+      final device = _device;
       _handleDrop('Nao foi possivel enviar o comando.');
+      // Soltar a referencia nao basta: com o link de pe, o robo nao percebe que
+      // perdeu o controle (a ponte so manda a parada de emergencia quando o
+      // link cai) e o app ja nao teria como mandar o STOP. `queue: false` passa
+      // na frente das escritas presas.
+      device?.disconnect(queue: false).ignore();
       return false;
     }
   }
