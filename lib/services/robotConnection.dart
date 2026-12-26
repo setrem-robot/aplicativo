@@ -228,9 +228,15 @@ class RobotConnection extends ChangeNotifier {
   /// uma. Com o radio ruim, a repeticao a cada 300 ms encheria essa fila de
   /// FRENTE e o STOP sairia por ultimo -- com o robo andando ate la, porque
   /// cada FRENTE atrasado convence o vigia dos motores de que esta tudo bem.
-  Future<bool> _write(RobotCommand command) =>
-      _escrevendo = _writeRaw('{"cmd":"${command.code}"}')
-          .whenComplete(() => _escrevendo = null);
+  Future<bool> _write(RobotCommand command) {
+    late final Future<bool> esta;
+    esta = _writeRaw('{"cmd":"${command.code}"}').whenComplete(() {
+      // So libera a vez se ela ainda for desta escrita: a de uma conexao que
+      // caiu pode terminar com outra ja no lugar.
+      if (identical(_escrevendo, esta)) _escrevendo = null;
+    });
+    return _escrevendo = esta;
+  }
 
   /// Troca a IA do robo (switch da tela de controle).
   ///
@@ -284,6 +290,8 @@ class RobotConnection extends ChangeNotifier {
       await characteristic.write(utf8.encode('$linhaJson\n'), withoutResponse: true);
       return true;
     } catch (e) {
+      // Falha de uma conexao que ja foi trocada nao derruba a atual.
+      if (!identical(characteristic, _rxCharacteristic)) return false;
       final device = _device;
       _handleDrop('Nao foi possivel enviar o comando.');
       // Soltar a referencia nao basta: com o link de pe, o robo nao percebe que
@@ -347,6 +355,7 @@ class RobotConnection extends ChangeNotifier {
     // Sem isto o timer continuaria acordando para escrever numa caracteristica
     // que nao existe mais, uma vez a cada 300 ms, para sempre.
     _stopRepeating();
+    _escrevendo = null;
     _lastError = reason;
     _status = ConnectionStatus.disconnected;
     _notifySub?.cancel();

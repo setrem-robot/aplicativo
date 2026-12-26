@@ -253,4 +253,28 @@ void main() {
     expect(conexao.isConnected, isFalse);
     expect(robo.desconexoes, 1);
   });
+
+  testWidgets('escrita presa na conexao antiga nao atrapalha a nova', (
+    tester,
+  ) async {
+    await conexao.connect(robo);
+    robo.rx.segurar = true;
+    unawaited(conexao.send(RobotCommand.forward));
+    await tester.pump();
+    robo.cair();
+    await tester.pump();
+
+    final outro = _Robo();
+    await conexao.connect(outro);
+    unawaited(conexao.send(RobotCommand.left));
+    await tester.pump();
+    expect(outro.rx.comandos, 'L');
+
+    robo.rx.concluir(); // a velha termina so agora
+    await tester.pump();
+    unawaited(conexao.send(RobotCommand.stop));
+    await tester.pump();
+    expect(outro.rx.comandos, 'LS');
+    expect(conexao.isConnected, isTrue);
+  });
 }
