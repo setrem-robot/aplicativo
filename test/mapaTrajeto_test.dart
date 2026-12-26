@@ -40,4 +40,9 @@ void main() {
     await _mostrar(tester, _pontos(200, (i) => i.isEven ? 0.0 : 0.8));
     expect(_percurso(tester), 0);
   });
+
+  testWidgets('último ponto de outro dia mostra a data', (tester) async {
+    await _mostrar(tester, _pontos(2, (i) => i * 5, fim: DateTime(2026, 3, 7, 14, 5)));
+    expect(find.textContaining('07/03 14:05'), findsOneWidget);
+  });
 }

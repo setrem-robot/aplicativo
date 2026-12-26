@@ -58,6 +58,18 @@ String idadeEmTexto(Duration idade) {
   return 'há ${idade.inDays} d';
 }
 
+/// "14:05" para hoje; "24/12 14:05" para qualquer outro dia. Só a hora faria
+/// uma leitura de ontem passar por uma de hoje.
+String horaOuData(DateTime momento) {
+  final hoje = DateUtils.isSameDay(momento, DateTime.now());
+  final hora = '${_dois(momento.hour)}:${_dois(momento.minute)}';
+  return hoje ? hora : '${diaMes(momento)} $hora';
+}
+
+String diaMes(DateTime momento) => '${_dois(momento.day)}/${_dois(momento.month)}';
+
+String _dois(int n) => n.toString().padLeft(2, '0');
+
 /// Leitura com hora à frente da API: o relógio do robô está errado, e não dá
 /// para saber de quando ela é. Até um minuto é desacerto normal entre relógios.
 bool _noFuturo(Duration idade) => idade.inSeconds < -60;

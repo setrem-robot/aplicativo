@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
 import '../models/telemetria.dart';
+import 'frescor.dart';
 
 /// Um campo da telemetria ao longo do tempo.
 ///
@@ -172,7 +173,7 @@ class _GraficoSerieState extends State<GraficoSerie> {
                         return Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            _hora(DateTime.fromMillisecondsSinceEpoch(valor.toInt())),
+                            _marca(valor, meta.max - meta.min),
                             style: const TextStyle(color: AppColors.textoApagado, fontSize: 10),
                           ),
                         );
@@ -267,7 +268,7 @@ class _Leitura extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                _hora(ponto.instante),
+                horaOuData(ponto.instante),
                 style: TextStyle(
                   color: acompanhando ? cor : AppColors.textoFraco,
                   fontSize: 14,
@@ -391,6 +392,13 @@ double? _intervaloDoEixo(List<FlSpot> amostras) {
   if (amostras.length < 2) return null;
   final duracao = amostras.last.x - amostras.first.x;
   return duracao <= 0 ? null : duracao / 4;
+}
+
+/// O rótulo do eixo: hora até um dia de janela; acima disso a mesma hora se
+/// repete, e o que distingue as marcas é o dia.
+String _marca(double valor, double janela) {
+  final momento = DateTime.fromMillisecondsSinceEpoch(valor.toInt());
+  return janela > const Duration(hours: 25).inMilliseconds ? diaMes(momento) : _hora(momento);
 }
 
 String _hora(DateTime momento) =>

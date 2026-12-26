@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../app/theme.dart';
 import '../models/telemetria.dart';
 import 'camadaOsm.dart';
+import 'frescor.dart';
 
 /// O percurso do robô desenhado sobre o mapa.
 ///
@@ -241,7 +242,7 @@ class _Resumo extends StatelessWidget {
           ),
           const SizedBox(height: 3),
           Text(
-            '${pontos.length} pontos · último às ${_hora(ultimo.instante)}',
+            '${pontos.length} pontos · último: ${horaOuData(ultimo.instante)}',
             style: AppText.meta,
           ),
         ],
@@ -249,9 +250,6 @@ class _Resumo extends StatelessWidget {
     );
   }
 }
-
-String _hora(DateTime momento) =>
-    '${momento.hour.toString().padLeft(2, '0')}:${momento.minute.toString().padLeft(2, '0')}';
 
 /// Quanto o robô andou, em metros.
 ///
