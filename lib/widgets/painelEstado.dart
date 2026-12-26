@@ -242,9 +242,9 @@ class _Cabecalho extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final leituras = [estado.bateria, estado.gps, estado.motores, estado.wifi]
-        .whereType<LeituraAtual>()
-        .toList();
+    // Todas, inclusive um tipo que o app não conhece: qualquer mensagem prova
+    // que o robô está de pé.
+    final leituras = estado.itens.values;
     final maisFresca = leituras.isEmpty
         ? null
         : leituras.reduce((a, b) => a.idade < b.idade ? a : b);
