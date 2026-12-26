@@ -67,7 +67,13 @@ class _Tx extends Fake implements BluetoothCharacteristic {
     bool notify, {
     int timeout = 15,
     bool forceIndications = false,
-  }) async => true;
+  }) async {
+    await prenderAssinatura?.future;
+    return true;
+  }
+
+  /// Quando existe, a conexao para no ultimo passo ate ele terminar.
+  Completer<void>? prenderAssinatura;
 
   @override
   Stream<List<int>> get onValueReceived => _dados.stream;
@@ -345,6 +351,28 @@ void main() {
     expect(robo.desconexoes, 1);
     expect(robo.estado.hasListener, isFalse);
     expect(conexao.lastError, isNotNull);
+  });
+
+  testWidgets('robo que cai no meio da conexao nao aparece conectado', (
+    tester,
+  ) async {
+    final fim = robo.tx.prenderAssinatura = Completer<void>();
+    bool? conectou;
+    unawaited(conexao.connect(robo).then((ok) => conectou = ok));
+    await tester.pump();
+    expect(conexao.status, ConnectionStatus.connecting);
+
+    robo.cair();
+    await tester.pump();
+    fim.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(conectou, isFalse);
+    expect(conexao.isConnected, isFalse);
+    expect(conexao.lastError, isNotNull);
+    expect(robo.desconexoes, 1);
+    expect(robo.estado.hasListener, isFalse);
+    expect(robo.tx.escutado, isFalse);
   });
 
   testWidgets('reconectar espera o link anterior terminar de fechar', (
