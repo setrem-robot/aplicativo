@@ -198,4 +198,47 @@ void main() {
     await tester.pump(passo * 5);
     expect(outro.rx.comandos, isEmpty, reason: 'ninguem apertou nada');
   });
+
+  testWidgets('radio lento nao empilha movimento na frente do STOP', (
+    tester,
+  ) async {
+    await conexao.connect(robo);
+    await conexao.send(RobotCommand.forward);
+    robo.rx.segurar = true;
+
+    // Tres segundos sem o radio concluir nada: so uma escrita pode esperar.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(passo);
+    }
+    expect(robo.rx.esperando, 1);
+
+    unawaited(conexao.send(RobotCommand.stop));
+    await tester.pump();
+    robo.rx.concluir();
+    await tester.pump();
+    robo.rx.concluir();
+    await tester.pump();
+    expect(robo.rx.comandos, 'FFS');
+  });
+
+  testWidgets('toques durante uma escrita lenta: so o ultimo vai ao robo', (
+    tester,
+  ) async {
+    await conexao.connect(robo);
+    robo.rx.segurar = true;
+    for (final c in [
+      RobotCommand.forward,
+      RobotCommand.stop,
+      RobotCommand.left,
+      RobotCommand.stop,
+    ]) {
+      unawaited(conexao.send(c));
+      await tester.pump();
+    }
+    expect(robo.rx.esperando, 1);
+    robo.rx.segurar = false;
+    robo.rx.concluir();
+    await tester.pump(passo * 5);
+    expect(robo.rx.comandos, 'FS');
+  });
 }

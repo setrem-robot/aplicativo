@@ -78,6 +78,9 @@ class RobotConnection extends ChangeNotifier {
   /// numero antigo sabe que ja nao manda em nada.
   int _pedido = 0;
 
+  /// A escrita de movimento em andamento, se houver. Nunca ha duas: ver [_write].
+  Future<bool>? _escrevendo;
+
   /// De quanto em quanto tempo repetir. O lado do robo para os motores depois
   /// de 1 s sem noticias, entao isto da margem para tres repeticoes perdidas.
   static const _repeatInterval = Duration(milliseconds: 300);
@@ -195,6 +198,13 @@ class RobotConnection extends ChangeNotifier {
     _stopRepeating();
     final pedido = _pedido;
 
+    // Espera a vez aqui, e nao na fila do Bluetooth: enquanto espera, um pedido
+    // mais novo ainda pode tomar o lugar deste.
+    while (_escrevendo != null) {
+      await _escrevendo;
+      if (pedido != _pedido) return;
+    }
+
     final enviou = await _write(command);
     // Chegou um pedido mais novo durante a escrita (o STOP, quase sempre): sem
     // esta conferencia o FRENTE atrasado ligaria a repeticao depois dele, e o
@@ -205,12 +215,22 @@ class RobotConnection extends ChangeNotifier {
     notifyListeners();
 
     if (command != RobotCommand.stop) {
-      _repeater = Timer.periodic(_repeatInterval, (_) => _write(command));
+      _repeater = Timer.periodic(_repeatInterval, (_) {
+        // A anterior ainda nao saiu: pula a vez em vez de entrar na fila.
+        if (_escrevendo == null) _write(command);
+      });
     }
   }
 
+  /// Manda uma letra ao robo, no maximo uma por vez.
+  ///
+  /// O `flutter_blue_plus` poe as escritas em fila e espera ate 15 s por cada
+  /// uma. Com o radio ruim, a repeticao a cada 300 ms encheria essa fila de
+  /// FRENTE e o STOP sairia por ultimo -- com o robo andando ate la, porque
+  /// cada FRENTE atrasado convence o vigia dos motores de que esta tudo bem.
   Future<bool> _write(RobotCommand command) =>
-      _writeRaw('{"cmd":"${command.code}"}');
+      _escrevendo = _writeRaw('{"cmd":"${command.code}"}')
+          .whenComplete(() => _escrevendo = null);
 
   /// Troca a IA do robo (switch da tela de controle).
   ///
