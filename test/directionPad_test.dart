@@ -187,4 +187,39 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
   });
+
+  testWidgets('o app sumir direto, sem passar por inativo, para o robo', (
+    tester,
+  ) async {
+    final (_, released) = await pumpPad(tester);
+    await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    expect(released.length, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+  });
+
+  testWidgets('com o app inativo, direcao nao comeca, mas o STOP vale', (
+    tester,
+  ) async {
+    final (pressed, released) = await pumpPad(tester);
+    final frente = tester.getCenter(find.byIcon(RobotCommand.forward.icon));
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.tapAt(frente);
+    expect(pressed, isEmpty);
+    await tester.tap(find.text('STOP'));
+    expect(released.length, 1);
+
+    // De volta, anda normalmente.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.tapAt(frente);
+    await tester.pump();
+    expect(pressed, [RobotCommand.forward]);
+    expect(released.length, 2);
+  });
 }

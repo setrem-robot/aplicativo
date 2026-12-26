@@ -158,11 +158,17 @@ class _PadButtonState extends State<_PadButton> {
   @override
   void initState() {
     super.initState();
-    _ciclo = AppLifecycleListener(
-      onInactive: () {
-        if (_pressed) _handleUp();
-      },
-    );
+    _ciclo = AppLifecycleListener(onInactive: _largar, onHide: _largar);
+  }
+
+  void _largar() {
+    if (_pressed) _handleUp();
+  }
+
+  /// Se o app esta na frente. `null` e a abertura, antes do primeiro aviso.
+  bool get _naFrente {
+    final estado = WidgetsBinding.instance.lifecycleState;
+    return estado == null || estado == AppLifecycleState.resumed;
   }
 
   void _soltou(PointerEvent evento) {
@@ -221,6 +227,9 @@ class _PadButtonState extends State<_PadButton> {
       child: Listener(
         onPointerDown: (evento) {
           if (!enabled || _dedo != null) return;
+          // Com outra coisa na frente, movimento novo nao comeca: o aviso que
+          // o encerraria ja passou. O STOP vale sempre.
+          if (!widget.isStop && !_naFrente) return;
           _dedo = evento.pointer;
           _handleDown();
         },
