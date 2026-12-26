@@ -130,4 +130,47 @@ void main() {
 
     expect(released, isEmpty);
   });
+
+  testWidgets('dedo que escorrega dentro do botao continua andando', (
+    tester,
+  ) async {
+    final (pressed, released) = await pumpPad(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await tester.pump();
+    await gesture.moveBy(const Offset(25, 0));
+    await tester.pump();
+    expect(pressed, [RobotCommand.forward]);
+    expect(released, isEmpty);
+
+    await gesture.up();
+    expect(released.length, 1);
+  });
+
+  testWidgets('dedo que sai do botao para, uma vez so', (tester) async {
+    final (pressed, released) = await pumpPad(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await gesture.moveBy(const Offset(60, 0));
+    expect(released.length, 1);
+
+    // Voltar sem levantar o dedo nao religa.
+    await gesture.moveBy(const Offset(-60, 0));
+    await gesture.up();
+    await tester.pump();
+    expect(pressed.length, 1);
+    expect(released.length, 1);
+  });
+
+  testWidgets('toque cancelado pelo sistema para', (tester) async {
+    final (_, released) = await pumpPad(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await gesture.cancel();
+    await tester.pump();
+    expect(released.length, 1);
+  });
 }

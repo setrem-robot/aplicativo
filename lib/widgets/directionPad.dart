@@ -129,6 +129,9 @@ class _PadButton extends StatefulWidget {
 class _PadButtonState extends State<_PadButton> {
   bool _pressed = false;
 
+  /// O dedo que apertou. Um segundo dedo no mesmo botao nao conta.
+  int? _dedo;
+
   void _set(bool value) {
     if (_pressed == value) return;
     setState(() => _pressed = value);
@@ -143,8 +146,23 @@ class _PadButtonState extends State<_PadButton> {
   }
 
   void _handleUp() {
+    _dedo = null;
     _set(false);
     widget.onRelease?.call();
+  }
+
+  void _soltou(PointerEvent evento) {
+    if (evento.pointer == _dedo) _handleUp();
+  }
+
+  @override
+  void didUpdateWidget(_PadButton antigo) {
+    super.didUpdateWidget(antigo);
+    // A conexao caiu com o dedo no botao: ele nao volta aceso depois.
+    if (!widget.enabled) {
+      _dedo = null;
+      _pressed = false;
+    }
   }
 
   @override
@@ -173,41 +191,64 @@ class _PadButtonState extends State<_PadButton> {
     final Color base = widget.isStop ? AppColors.danger : AppColors.surface;
     final Color accent = widget.isStop ? AppColors.danger : AppColors.primary;
 
-    return GestureDetector(
-      onTapDown: enabled ? (_) => _handleDown() : null,
-      onTapUp: enabled ? (_) => _handleUp() : null,
-      onTapCancel: enabled ? () => _handleUp() : null,
-      child: AnimatedScale(
-        scale: active ? 0.93 : 1,
-        duration: AppDurations.press,
-        curve: Curves.easeOut,
-        child: AnimatedContainer(
+    // Listener, e nao GestureDetector: o toque do GestureDetector e cancelado
+    // quando o dedo anda 18 px, e o robo parava com o dedo ainda no botao. Aqui
+    // so para quando o dedo sobe ou sai de cima dele.
+    return Semantics(
+      button: true,
+      // Leitor de tela nao "segura": o toque dele e um empurrao curto.
+      onTap: enabled
+          ? () {
+              _handleDown();
+              _handleUp();
+            }
+          : null,
+      child: Listener(
+        onPointerDown: (evento) {
+          if (!enabled || _dedo != null) return;
+          _dedo = evento.pointer;
+          _handleDown();
+        },
+        onPointerMove: (evento) {
+          final dentro = Size.square(
+            widget.size,
+          ).contains(evento.localPosition);
+          if (!dentro) _soltou(evento);
+        },
+        onPointerUp: _soltou,
+        onPointerCancel: _soltou,
+        child: AnimatedScale(
+          scale: active ? 0.93 : 1,
           duration: AppDurations.press,
-          width: widget.size,
-          height: widget.size,
-          decoration: BoxDecoration(
-            // Pressionado, o botao se acende com a cor da marca em vez de so
-            // encolher: da para ver de canto de olho qual direcao esta ativa.
-            color: active && !widget.isStop
-                ? AppColors.primary.withValues(alpha: 0.22)
-                : base,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusLarge),
-            border: widget.isStop
-                ? null
-                : Border.all(
-                    color: accent.withValues(alpha: active ? 0.9 : 0.3),
-                    width: 1.5,
-                  ),
-            boxShadow: active
-                ? AppShadows.brandGlow(
-                    opacity: widget.isStop ? 0 : 0.4,
-                    blur: 22,
-                  )
-                : null,
-          ),
-          child: IconTheme.merge(
-            data: IconThemeData(color: widget.isStop ? Colors.white : accent),
-            child: Center(child: widget.child),
+          curve: Curves.easeOut,
+          child: AnimatedContainer(
+            duration: AppDurations.press,
+            width: widget.size,
+            height: widget.size,
+            decoration: BoxDecoration(
+              // Pressionado, o botao se acende com a cor da marca em vez de so
+              // encolher: da para ver de canto de olho qual direcao esta ativa.
+              color: active && !widget.isStop
+                  ? AppColors.primary.withValues(alpha: 0.22)
+                  : base,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusLarge),
+              border: widget.isStop
+                  ? null
+                  : Border.all(
+                      color: accent.withValues(alpha: active ? 0.9 : 0.3),
+                      width: 1.5,
+                    ),
+              boxShadow: active
+                  ? AppShadows.brandGlow(
+                      opacity: widget.isStop ? 0 : 0.4,
+                      blur: 22,
+                    )
+                  : null,
+            ),
+            child: IconTheme.merge(
+              data: IconThemeData(color: widget.isStop ? Colors.white : accent),
+              child: Center(child: widget.child),
+            ),
           ),
         ),
       ),

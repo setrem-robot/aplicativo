@@ -95,11 +95,11 @@ Alguém encosta o dedo em **FRENTE**:
 
 | # | Onde | O que acontece |
 |---|---|---|
-| 1 | `widgets/directionPad.dart` | `onTapDown` dispara. Uma vibração curta — num controle que se usa olhando para o **robô**, e não para a tela, o toque no dedo é o único retorno que chega. |
+| 1 | `widgets/directionPad.dart` | `onPointerDown` dispara. Uma vibração curta — num controle que se usa olhando para o **robô**, e não para a tela, o toque no dedo é o único retorno que chega. |
 | 2 | `screens/controlScreen.dart` | Chama `robot.send(RobotCommand.forward)`. A tela não sabe o que é Bluetooth. |
 | 3 | `services/robotConnection.dart` | Monta `{"cmd":"F"}\n` e escreve na característica RX, com `withoutResponse`. |
 | 4 | idem | **Liga um timer que repete o mesmo comando a cada 300 ms.** Esta linha é a mais importante do arquivo — ver [§5](#5-a-parte-que-precisa-estar-certa-o-robô-não-pode-sair-andando). |
-| 5 | O dedo sobe | `onTapUp` → `onRelease` → `send(RobotCommand.stop)`, que cancela o timer e manda `{"cmd":"S"}`. |
+| 5 | O dedo sobe, ou sai de cima do botão | `onPointerUp` ou `onPointerMove` → `onRelease` → `send(RobotCommand.stop)`, que cancela o timer e manda `{"cmd":"S"}`. |
 
 E o caminho de um gráfico na tela de telemetria:
 
