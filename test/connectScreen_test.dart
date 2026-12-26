@@ -84,7 +84,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     const tela = Rect.fromLTWH(0, 0, 360, 640);
-    for (final texto in ['Sem permissão de Bluetooth', 'busque novamente', 'BLE nao precisa']) {
+    for (final texto in ['Sem permissão de Bluetooth', 'busque novamente', 'BLE não precisa']) {
       final onde = tester.getRect(find.textContaining(texto));
       expect(tela.intersect(onde), onde, reason: texto);
     }

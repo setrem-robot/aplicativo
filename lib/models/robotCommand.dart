@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 /// linha aqui + o lado do robo entender a letra nova.
 enum RobotCommand {
   forward('F', 'FRENTE', Icons.keyboard_arrow_up_rounded),
-  backward('B', 'RE', Icons.keyboard_arrow_down_rounded),
+  backward('B', 'RÉ', Icons.keyboard_arrow_down_rounded),
   left('L', 'ESQUERDA', Icons.keyboard_arrow_left_rounded),
   right('R', 'DIREITA', Icons.keyboard_arrow_right_rounded),
   stop('S', 'PARADO', Icons.stop_circle_outlined);

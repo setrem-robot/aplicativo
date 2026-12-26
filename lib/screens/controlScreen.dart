@@ -100,7 +100,7 @@ class _TopBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                robot.deviceName ?? 'Robo',
+                robot.deviceName ?? 'Robô',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16,
@@ -197,7 +197,7 @@ class _StatusCard extends StatelessWidget {
                 AnimatedSwitcher(
                   duration: AppDurations.press,
                   child: Text(
-                    connected ? robot.lastCommand.label : 'CONEXAO PERDIDA',
+                    connected ? robot.lastCommand.label : 'CONEXÃO PERDIDA',
                     // A key e o proprio texto: sem ela o switcher acha que e
                     // o mesmo widget e nao anima a troca.
                     key: ValueKey(
@@ -244,7 +244,7 @@ class _IaSwitchCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'INTELIGENCIA',
+            'INTELIGÊNCIA',
             style: TextStyle(
               color: Colors.white38,
               fontSize: 10,

@@ -295,8 +295,8 @@ class _ConnectScreenState extends State<ConnectScreen>
         ),
         const SizedBox(height: AppSpacing.small),
         const Text(
-          'Procurando seu robo por Bluetooth Low Energy',
-          style: TextStyle(fontSize: 15, color: Colors.white38),
+          'Procurando seu robô por Bluetooth Low Energy',
+          style: TextStyle(fontSize: 15, color: AppColors.textoFraco),
         ),
       ],
     );
@@ -322,7 +322,7 @@ class _ConnectScreenState extends State<ConnectScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Dados do robo',
+                  'Dados do robô',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -331,8 +331,8 @@ class _ConnectScreenState extends State<ConnectScreen>
                 ),
                 SizedBox(height: 2),
                 Text(
-                  'Trajeto, bateria e historico — funciona sem conectar',
-                  style: TextStyle(color: Colors.white38, fontSize: 12),
+                  'Trajeto, bateria e histórico — funciona sem conectar',
+                  style: TextStyle(color: AppColors.textoFraco, fontSize: 12),
                 ),
               ],
             ),
@@ -353,7 +353,7 @@ class _ConnectScreenState extends State<ConnectScreen>
           children: [
             const Expanded(
               child: Text(
-                'Robos por perto',
+                'Robôs por perto',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -462,7 +462,7 @@ class _ConnectScreenState extends State<ConnectScreen>
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'BLE nao precisa de pareamento previo: so o robo estar ligado ja basta.',
+              'BLE não precisa de pareamento prévio: só o robô estar ligado já basta.',
               style: TextStyle(color: Colors.white54, fontSize: 12),
             ),
           ),

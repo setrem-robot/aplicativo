@@ -147,7 +147,7 @@ class RobotConnection extends ChangeNotifier {
       // conexao e o unico sinal confiavel de que o robo caiu.
       _connectionSub = device.connectionState.listen((state) {
         if (state == BluetoothConnectionState.disconnected) {
-          _handleDrop('O robo encerrou a conexao.');
+          _handleDrop('O robô encerrou a conexão.');
         }
       });
 
@@ -155,7 +155,7 @@ class RobotConnection extends ChangeNotifier {
       final service = services.firstWhere(
         (s) => s.uuid == RobotBleIds.serviceUuid,
         orElse: () =>
-            throw Exception('O robo nao expoe o servico BLE esperado.'),
+            throw Exception('O robô não expõe o serviço BLE esperado.'),
       );
 
       _rxCharacteristic = service.characteristics.firstWhere(
@@ -173,7 +173,7 @@ class RobotConnection extends ChangeNotifier {
       // O robo pode ter caido no meio do caminho: `_soltar` ja limpou tudo, e
       // seguir daqui mostraria "conectado" sem conexao nenhuma.
       if (_status != ConnectionStatus.connecting) {
-        throw Exception('O robo caiu durante a conexao.');
+        throw Exception('O robô caiu durante a conexão.');
       }
       _notifySub = txCharacteristic.onValueReceived.listen(_onDataFromRobot);
 
@@ -192,7 +192,7 @@ class RobotConnection extends ChangeNotifier {
     } catch (e) {
       _soltar();
       _fechar(device);
-      _lastError = 'Falha ao conectar. Verifique se o robo esta ligado.';
+      _lastError = 'Falha ao conectar. Verifique se o robô está ligado.';
       notifyListeners();
       return false;
     }
