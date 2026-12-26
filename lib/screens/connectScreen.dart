@@ -182,36 +182,61 @@ class _ConnectScreenState extends State<ConnectScreen>
         children: [
           const BrandGlow(),
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.large),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 20),
-                  // Os quatro blocos entram em sequencia, de cima para baixo.
-                  // O olho segue a ordem em vez de receber a tela pronta de
-                  // uma vez -- e o que faz a abertura parecer calma.
-                  _entrance(order: 0, child: _buildHeader()),
-                  const SizedBox(height: 24),
-                  // A faixa de atualização: some sozinha quando não há o que
-                  // dizer, então não custa espaço no caso comum.
-                  FaixaAtualizacao(servico: AtualizacaoService.instance),
-                  // Antes do radar de proposito: ver os dados nao depende de
-                  // conectar, entao o atalho nao deve ficar atras do que so
-                  // serve para conectar.
-                  _entrance(order: 1, child: _buildDadosButton()),
-                  const SizedBox(height: 36),
-                  _entrance(order: 2, child: Center(child: _buildRadar())),
-                  const SizedBox(height: 36),
-                  Expanded(
+            // A tela inteira rola: em celular pequeno o que vem antes da lista
+            // ja ocupa quase tudo, e um aviso rolando so no espaco dele ficaria
+            // com altura zero.
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.large,
+                    AppSpacing.large,
+                    AppSpacing.large,
+                    0,
+                  ),
+                  sliver: SliverToBoxAdapter(child: _buildTopo()),
+                ),
+                // Ocupa o resto da tela, ou mais que ela se o conteudo pedir.
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.large,
+                      0,
+                      AppSpacing.large,
+                      AppSpacing.large,
+                    ),
                     child: _entrance(order: 3, child: _buildDeviceList()),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildTopo() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 20),
+        // Os quatro blocos entram em sequencia, de cima para baixo. O olho
+        // segue a ordem em vez de receber a tela pronta de uma vez -- e o que
+        // faz a abertura parecer calma.
+        _entrance(order: 0, child: _buildHeader()),
+        const SizedBox(height: 24),
+        // A faixa de atualização: some sozinha quando não há o que dizer,
+        // então não custa espaço no caso comum.
+        FaixaAtualizacao(servico: AtualizacaoService.instance),
+        // Antes do radar de proposito: ver os dados nao depende de conectar,
+        // entao o atalho nao deve ficar atras do que so serve para conectar.
+        _entrance(order: 1, child: _buildDadosButton()),
+        const SizedBox(height: 36),
+        _entrance(order: 2, child: Center(child: _buildRadar())),
+        const SizedBox(height: 36),
+      ],
     );
   }
 
@@ -325,14 +350,15 @@ class _ConnectScreenState extends State<ConnectScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Robos por perto',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Colors.white70,
+            const Expanded(
+              child: Text(
+                'Robos por perto',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white70,
+                ),
               ),
             ),
             IconButton(
@@ -361,27 +387,27 @@ class _ConnectScreenState extends State<ConnectScreen>
             duration: AppDurations.swap,
             child: _results.isEmpty && !_isScanning
                 ? _buildEmptyState()
-                : ListView.separated(
+                : Column(
                     // A key diz ao AnimatedSwitcher que isto e outro widget:
                     // sem ela ele nao percebe a troca e nao anima nada.
                     key: const ValueKey('lista'),
-                    itemCount: _results.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) {
-                      final device = _results[i].device;
-                      final isBusy = _connectingId != null;
-                      return _TileEntrance(
-                        // A key e o endereco BLE: sem ela o Flutter reusaria
-                        // a posicao da lista e um robo novo herdaria a
-                        // animacao ja terminada do que estava ali antes.
-                        key: ValueKey(device.remoteId.str),
-                        child: DeviceTile(
-                          device: device,
-                          isConnecting: _connectingId == device.remoteId.str,
-                          onTap: isBusy ? null : () => _connect(device),
+                    children: [
+                      for (final (i, r) in _results.indexed)
+                        _TileEntrance(
+                          // A key e o endereco BLE: sem ela o Flutter reusaria
+                          // a posicao da lista e um robo novo herdaria a
+                          // animacao ja terminada do que estava ali antes.
+                          key: ValueKey(r.device.remoteId.str),
+                          child: Padding(
+                            padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+                            child: DeviceTile(
+                              device: r.device,
+                              isConnecting: _connectingId == r.device.remoteId.str,
+                              onTap: _connectingId != null ? null : () => _connect(r.device),
+                            ),
+                          ),
                         ),
-                      );
-                    },
+                    ],
                   ),
           ),
         ),
