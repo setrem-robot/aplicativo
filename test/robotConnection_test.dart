@@ -127,7 +127,10 @@ class _Robo extends Fake implements BluetoothDevice {
     int androidDelay = 2000,
   }) async {
     desconexoes++;
-    await prenderDesconexao?.future;
+    final fim = prenderDesconexao;
+    // Concluido, nem espera: ele e do relogio falso do teste, que ja parou
+    // quando o tearDown desconecta.
+    if (fim != null && !fim.isCompleted) await fim.future;
   }
 
   void cair() => estado.add(BluetoothConnectionState.disconnected);
@@ -276,5 +279,71 @@ void main() {
     await tester.pump();
     expect(outro.rx.comandos, 'LS');
     expect(conexao.isConnected, isTrue);
+  });
+
+  testWidgets('tocar enquanto desconecta nao deixa movimento para a volta', (
+    tester,
+  ) async {
+    await conexao.connect(robo);
+    final fim = robo.prenderDesconexao = Completer<void>();
+    unawaited(conexao.disconnect());
+    await tester.pump();
+    await conexao.send(RobotCommand.forward); // o link ainda esta fechando
+    fim.complete();
+    await tester.pump();
+    await tester.pump();
+
+    final outro = _Robo();
+    await conexao.connect(outro);
+    await tester.pump(passo * 5);
+    expect(outro.rx.comandos, isEmpty, reason: 'ninguem apertou nada');
+  });
+
+  testWidgets('conexao que falha no meio nao deixa escuta nem link aberto', (
+    tester,
+  ) async {
+    robo.semServico = true;
+    expect(await conexao.connect(robo), isFalse);
+    await tester.pump();
+    expect(robo.desconexoes, 1);
+    expect(robo.estado.hasListener, isFalse);
+    expect(conexao.lastError, isNotNull);
+  });
+
+  testWidgets('reconectar espera o link anterior terminar de fechar', (
+    tester,
+  ) async {
+    await conexao.connect(robo);
+    final fim = robo.prenderDesconexao = Completer<void>();
+    unawaited(conexao.disconnect());
+    final volta = conexao.connect(robo);
+    await tester.pump();
+    expect(conexao.status, ConnectionStatus.connecting);
+
+    fim.complete();
+    expect(await volta, isTrue);
+  });
+
+  testWidgets('link que nunca fecha nao prende a reconexao', (tester) async {
+    await conexao.connect(robo);
+    robo.prenderDesconexao = Completer<void>();
+    unawaited(conexao.disconnect());
+    final volta = conexao.connect(robo);
+    await tester.pump(const Duration(seconds: 5));
+    expect(await volta, isTrue);
+    robo.prenderDesconexao = null;
+  });
+
+  testWidgets('conectar em outro robo fecha o anterior', (tester) async {
+    await conexao.connect(robo);
+    await conexao.send(RobotCommand.forward);
+
+    final outro = _Robo();
+    await conexao.connect(outro);
+    await tester.pump(passo * 3);
+    expect(robo.desconexoes, 1);
+    expect(robo.estado.hasListener, isFalse);
+    expect(robo.tx.escutado, isFalse);
+    expect(outro.rx.comandos, isEmpty);
   });
 }
