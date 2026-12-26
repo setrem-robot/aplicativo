@@ -99,7 +99,7 @@ Alguém encosta o dedo em **FRENTE**:
 | 2 | `screens/controlScreen.dart` | Chama `robot.send(RobotCommand.forward)`. A tela não sabe o que é Bluetooth. |
 | 3 | `services/robotConnection.dart` | Monta `{"cmd":"F"}\n` e escreve na característica RX, com `withoutResponse`. |
 | 4 | idem | **Liga um timer que repete o mesmo comando a cada 300 ms.** Esta linha é a mais importante do arquivo — ver [§5](#5-a-parte-que-precisa-estar-certa-o-robô-não-pode-sair-andando). |
-| 5 | O dedo sobe, ou sai de cima do botão | `onPointerUp` ou `onPointerMove` → `onRelease` → `send(RobotCommand.stop)`, que cancela o timer e manda `{"cmd":"S"}`. |
+| 5 | O dedo sobe, ou sai de cima do botão | `onPointerUp` ou `onPointerMove` → `onRelease` → `send(RobotCommand.stop)`, que cancela o timer e manda `{"cmd":"S"}` (mais dois reforços, a cada 300 ms). |
 
 E o caminho de um gráfico na tela de telemetria:
 
@@ -182,7 +182,8 @@ mensagens perdidas antes de o robô parar sozinho — e faz o silêncio signific
 
 Três coisas neste repositório sustentam isso, e todas têm teste:
 
-1. `send()` liga o timer só para comandos de movimento — `stop` não se repete.
+1. `send()` repete o movimento até o dedo subir; o `stop` vai só mais duas vezes
+   (a escrita não tem confirmação) e se cala.
 2. `_handleDrop()` cancela o timer quando a conexão cai. Sem isso, ele
    continuaria acordando para escrever numa característica que não existe mais,
    uma vez a cada 300 ms, para sempre. Ele também fecha o link: só assim o robô

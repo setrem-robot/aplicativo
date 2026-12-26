@@ -89,6 +89,9 @@ class RobotConnection extends ChangeNotifier {
   /// de 1 s sem noticias, entao isto da margem para tres repeticoes perdidas.
   static const _repeatInterval = Duration(milliseconds: 300);
 
+  /// Quantas vezes o STOP vai de novo depois da primeira.
+  static const _reforcosDoStop = 2;
+
   /// `null` = sem erro.
   String? _lastError;
   String? get lastError => _lastError;
@@ -195,7 +198,8 @@ class RobotConnection extends ChangeNotifier {
     }
   }
 
-  /// Manda o comando e, se for movimento, continua mandando ate parar.
+  /// Manda o comando e, se for movimento, continua mandando ate parar. O STOP
+  /// vai mais [_reforcosDoStop] vezes e se cala.
   ///
   /// A repeticao nao e capricho: o app manda o comando quando o dedo desce e
   /// `stop` quando o dedo sobe, e entre os dois nao passa nada. Se a conexao
@@ -227,12 +231,15 @@ class RobotConnection extends ChangeNotifier {
     _lastCommand = command;
     notifyListeners();
 
-    if (command != RobotCommand.stop) {
-      _repeater = Timer.periodic(_repeatInterval, (_) {
-        // A anterior ainda nao saiu: pula a vez em vez de entrar na fila.
-        if (_escrevendo == null) _write(command);
-      });
-    }
+    _repeater = Timer.periodic(_repeatInterval, (timer) {
+      // A anterior ainda nao saiu: pula a vez em vez de entrar na fila.
+      if (_escrevendo == null) _write(command);
+      // O STOP tambem se repete, mas so um pouco: a escrita e sem confirmacao,
+      // e um STOP perdido custaria ate 1 s de robo andando.
+      if (command == RobotCommand.stop && timer.tick >= _reforcosDoStop) {
+        timer.cancel();
+      }
+    });
   }
 
   /// Manda uma letra ao robo, no maximo uma por vez.

@@ -159,8 +159,10 @@ void main() {
     expect(robo.rx.comandos, 'FFF');
 
     await conexao.send(RobotCommand.stop);
+    await tester.pump(passo);
+    await tester.pump(passo);
     await tester.pump(passo * 5);
-    expect(robo.rx.comandos, 'FFFS');
+    expect(robo.rx.comandos, 'FFFSSS', reason: 'dois reforcos e silencio');
     expect(conexao.lastCommand, RobotCommand.stop);
   });
 
@@ -181,7 +183,7 @@ void main() {
 
     robo.rx.segurar = false;
     await tester.pump(passo * 5);
-    expect(robo.rx.comandos, 'FS');
+    expect(robo.rx.comandos, 'FSSS');
     expect(conexao.lastCommand, RobotCommand.stop);
   });
 
@@ -224,6 +226,7 @@ void main() {
     robo.rx.concluir();
     await tester.pump();
     expect(robo.rx.comandos, 'FFS');
+    await conexao.disconnect();
   });
 
   testWidgets('toques durante uma escrita lenta: so o ultimo vai ao robo', (
@@ -244,7 +247,7 @@ void main() {
     robo.rx.segurar = false;
     robo.rx.concluir();
     await tester.pump(passo * 5);
-    expect(robo.rx.comandos, 'FS');
+    expect(robo.rx.comandos, 'FSSS');
   });
 
   testWidgets('falha ao escrever fecha o link, para o robo saber e parar', (
@@ -281,6 +284,7 @@ void main() {
     await tester.pump();
     expect(outro.rx.comandos, 'LS');
     expect(conexao.isConnected, isTrue);
+    await conexao.disconnect();
   });
 
   testWidgets('tocar enquanto desconecta nao deixa movimento para a volta', (
