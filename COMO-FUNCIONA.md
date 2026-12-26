@@ -188,7 +188,7 @@ Três coisas neste repositório sustentam isso, e todas têm teste:
    uma vez a cada 300 ms, para sempre. Ele também fecha o link: só assim o robô
    percebe que ficou sem controle e para.
 3. `_PadButtonState.dispose()` avisa que soltou quando o botão sai da tela com o
-   dedo ainda apertado.
+   dedo ainda apertado, e o mesmo quando outro app ou uma ligação toma a frente.
 
 ---
 

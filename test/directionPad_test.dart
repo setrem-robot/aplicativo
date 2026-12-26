@@ -173,4 +173,18 @@ void main() {
     await tester.pump();
     expect(released.length, 1);
   });
+
+  testWidgets('o app sair da frente com o dedo apertado para o robo', (
+    tester,
+  ) async {
+    final (_, released) = await pumpPad(tester);
+    await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    expect(released.length, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+  });
 }

@@ -151,6 +151,20 @@ class _PadButtonState extends State<_PadButton> {
     widget.onRelease?.call();
   }
 
+  /// Ligacao, notificacao ou outro app na frente: quem segurava o botao ja nao
+  /// esta olhando para o robo, e o aviso de "dedo subiu" pode nem chegar.
+  late final AppLifecycleListener _ciclo;
+
+  @override
+  void initState() {
+    super.initState();
+    _ciclo = AppLifecycleListener(
+      onInactive: () {
+        if (_pressed) _handleUp();
+      },
+    );
+  }
+
   void _soltou(PointerEvent evento) {
     if (evento.pointer == _dedo) _handleUp();
   }
@@ -167,6 +181,7 @@ class _PadButtonState extends State<_PadButton> {
 
   @override
   void dispose() {
+    _ciclo.dispose();
     // Sumir da tela com o dedo no botao conta como soltar.
     //
     // Sem isto, um botao destruido enquanto pressionado nunca avisa que o dedo
