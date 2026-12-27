@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -8,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Só estes endereços respondem, e só o token bom passa.
 Future<http.Response> _nuvem(http.Request pedido) async {
+  if (pedido.url.host == 'lenta.exemplo') throw TimeoutException('demorou');
   if (!{'boa.exemplo', 'nova.exemplo'}.contains(pedido.url.host)) throw http.ClientException('não achei');
   if (pedido.url.path == '/saude') return http.Response('{"banco": true}', 200);
   final aceito = pedido.headers['Authorization'] == 'Bearer bom';
@@ -44,12 +47,15 @@ void main() {
 
     for (final (url, token) in [
       ('https://errada.exemplo', ''),
+      ('https://lenta.exemplo', ''),
       ('isto não é endereço', ''),
       ('', ''),
       ('https://boa.exemplo', 'errado'),
     ]) {
       await tentar(url, token);
-      expect(find.textContaining('Nada foi gravado'), findsOneWidget, reason: '$url $token');
+      // Em linha propria: a mensagem de cima as vezes ja termina em "?".
+      final aviso = tester.widget<Text>(find.textContaining('Nada foi gravado')).data!;
+      expect(aviso.split('\n').last, 'Nada foi gravado.', reason: '$url $token');
       expect(api.url, 'https://boa.exemplo');
       expect(await gravado(), ['https://boa.exemplo', 'bom']);
     }

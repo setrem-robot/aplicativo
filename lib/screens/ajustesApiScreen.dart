@@ -64,7 +64,7 @@ class _AjustesApiScreenState extends State<AjustesApiScreen> {
       );
       ok = true;
     } on ErroApi catch (erro) {
-      mensagem = '${erro.mensagem}. Nada foi gravado.';
+      mensagem = '${erro.mensagem}\nNada foi gravado.';
       ok = false;
     }
 
