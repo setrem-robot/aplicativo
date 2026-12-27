@@ -49,13 +49,21 @@ class ControlScreen extends StatelessWidget {
                         _StatusCard(robot: robot),
                         const SizedBox(height: 14),
                         _IaSwitchCard(robot: robot),
-                        const Spacer(),
-                        DirectionPad(
-                          enabled: robot.isConnected,
-                          onPress: robot.send,
-                          onRelease: () => robot.send(RobotCommand.stop),
+                        // Em celular baixo a cruz encolhe: sem isto a re ficava
+                        // cortada embaixo. Rolar nao serve, porque o dedo que
+                        // segura um botao arrastaria a tela.
+                        Expanded(
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: DirectionPad(
+                                enabled: robot.isConnected,
+                                onPress: robot.send,
+                                onRelease: () => robot.send(RobotCommand.stop),
+                              ),
+                            ),
+                          ),
                         ),
-                        const Spacer(),
                         const _CommandLegend(),
                         const SizedBox(height: AppSpacing.medium),
                       ],
