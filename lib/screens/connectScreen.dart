@@ -25,6 +25,28 @@ class ConnectScreen extends StatefulWidget {
   State<ConnectScreen> createState() => _ConnectScreenState();
 }
 
+/// O que impede a busca. "Nenhum robô encontrado" nesses casos mandaria a pessoa
+/// procurar defeito no robo.
+enum _Impedimento {
+  bluetoothDesligado(
+    'Bluetooth desligado',
+    'Ligue o Bluetooth do celular\ne toque em buscar novamente',
+  ),
+  permissaoBluetooth(
+    'Sem permissão de Bluetooth',
+    'Libere "Dispositivos por perto" para o app\nnos ajustes do celular e busque novamente',
+  ),
+  permissaoLocalizacao(
+    'Sem permissão de localização',
+    'O Android só mostra aparelhos por perto com ela.\nLibere nos ajustes do celular e busque novamente',
+  );
+
+  const _Impedimento(this.titulo, this.comoResolver);
+
+  final String titulo;
+  final String comoResolver;
+}
+
 class _ConnectScreenState extends State<ConnectScreen>
     with SingleTickerProviderStateMixin {
   final _robot = RobotConnection.instance;
@@ -32,7 +54,13 @@ class _ConnectScreenState extends State<ConnectScreen>
   StreamSubscription<List<ScanResult>>? _scanSub;
   List<ScanResult> _results = const [];
   bool _isScanning = false;
+
+  /// Marca o fim da busca em andamento.
+  Timer? _fimDaBusca;
   String? _connectingId;
+
+  /// Por que a busca nem comecou. `null` = ela pode rodar.
+  _Impedimento? _impedimento;
 
   /// Anima a entrada da tela. Roda uma vez so, na abertura.
   late final AnimationController _enterController;
@@ -53,6 +81,7 @@ class _ConnectScreenState extends State<ConnectScreen>
   @override
   void dispose() {
     _enterController.dispose();
+    _fimDaBusca?.cancel();
     _scanSub?.cancel();
     _robot.stopScan();
     super.dispose();
@@ -70,8 +99,9 @@ class _ConnectScreenState extends State<ConnectScreen>
   /// `permission_handler` tambem nao tem implementacao para desktop, entao
   /// sair fora dele evita `MissingPluginException` no Windows e no Linux.
   Future<void> _setUpAndScan() async {
+    _Impedimento? impedimento;
     if (defaultTargetPlatform == TargetPlatform.android) {
-      await [
+      final permissoes = await [
         // `bluetoothScan` e `bluetoothConnect` sao do Android 12+; nas versoes
         // anteriores o proprio plugin traduz para a permissao de localizacao,
         // que era o que o Android exigia para escanear BLE.
@@ -79,13 +109,32 @@ class _ConnectScreenState extends State<ConnectScreen>
         Permission.bluetoothConnect,
         Permission.locationWhenInUse,
       ].request();
+      bool negada(Permission p) => !(permissoes[p]?.isGranted ?? false);
+
+      if (negada(Permission.bluetoothScan) || negada(Permission.bluetoothConnect)) {
+        impedimento = _Impedimento.permissaoBluetooth;
+      } else if (!await _ligarBluetooth()) {
+        impedimento = _Impedimento.bluetoothDesligado;
+      } else if (negada(Permission.locationWhenInUse)) {
+        // Sem ela o Android esconde os aparelhos em vez de dar erro.
+        impedimento = _Impedimento.permissaoLocalizacao;
+      }
     }
 
-    if (!await _robot.isBluetoothOn()) {
+    if (!mounted) return;
+    setState(() => _impedimento = impedimento);
+    if (impedimento == null) await _startScan();
+  }
+
+  /// Pede para ligar o Bluetooth, se preciso. Devolve se ficou ligado.
+  Future<bool> _ligarBluetooth() async {
+    if (await _robot.isBluetoothOn()) return true;
+    try {
       await _robot.requestEnableBluetooth();
+    } catch (_) {
+      // A pessoa recusou, ou o sistema nao respondeu.
     }
-
-    await _startScan();
+    return _robot.isBluetoothOn();
   }
 
   Future<void> _startScan() async {
@@ -100,7 +149,9 @@ class _ConnectScreenState extends State<ConnectScreen>
       setState(() => _results = results);
     });
 
-    Future.delayed(const Duration(seconds: 8), () {
+    // Um timer so: o de uma busca anterior encerraria esta antes da hora.
+    _fimDaBusca?.cancel();
+    _fimDaBusca = Timer(const Duration(seconds: 8), () {
       if (mounted) setState(() => _isScanning = false);
     });
   }
@@ -114,10 +165,12 @@ class _ConnectScreenState extends State<ConnectScreen>
     setState(() => _connectingId = null);
 
     if (connected) {
-      Navigator.push(
+      await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const ControlScreen()),
+        MaterialPageRoute<void>(builder: (_) => const ControlScreen()),
       );
+      // A lista e de antes do controle: o robo pode ter saido de perto.
+      if (mounted) await _setUpAndScan();
     } else {
       _showError(_robot.lastError ?? 'Falha ao conectar. Tente novamente.');
     }
@@ -137,36 +190,70 @@ class _ConnectScreenState extends State<ConnectScreen>
         children: [
           const BrandGlow(),
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.large),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 20),
-                  // Os quatro blocos entram em sequencia, de cima para baixo.
-                  // O olho segue a ordem em vez de receber a tela pronta de
-                  // uma vez -- e o que faz a abertura parecer calma.
-                  _entrance(order: 0, child: _buildHeader()),
-                  const SizedBox(height: 24),
-                  // A faixa de atualização: some sozinha quando não há o que
-                  // dizer, então não custa espaço no caso comum.
-                  FaixaAtualizacao(servico: AtualizacaoService.instance),
-                  // Antes do radar de proposito: ver os dados nao depende de
-                  // conectar, entao o atalho nao deve ficar atras do que so
-                  // serve para conectar.
-                  _entrance(order: 1, child: _buildDadosButton()),
-                  const SizedBox(height: 36),
-                  _entrance(order: 2, child: Center(child: _buildRadar())),
-                  const SizedBox(height: 36),
-                  Expanded(
+            // A tela inteira rola: em celular pequeno o que vem antes da lista
+            // ja ocupa quase tudo, e um aviso rolando so no espaco dele ficaria
+            // com altura zero.
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.large,
+                    AppSpacing.large,
+                    AppSpacing.large,
+                    0,
+                  ),
+                  sliver: SliverToBoxAdapter(child: _buildTopo()),
+                ),
+                // Ocupa o resto da tela, ou mais que ela se o conteudo pedir.
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.large,
+                      0,
+                      AppSpacing.large,
+                      AppSpacing.large,
+                    ),
                     child: _entrance(order: 3, child: _buildDeviceList()),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildTopo() {
+    // Em tela baixa o radar e as folgas encolhem, para o primeiro robo caber
+    // sem rolar.
+    final baixa = MediaQuery.sizeOf(context).height < 700;
+    final folga = baixa ? 12.0 : 36.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(height: baixa ? 0 : 20),
+        // Os quatro blocos entram em sequencia, de cima para baixo. O olho
+        // segue a ordem em vez de receber a tela pronta de uma vez -- e o que
+        // faz a abertura parecer calma.
+        _entrance(order: 0, child: _buildHeader()),
+        SizedBox(height: baixa ? 16 : 24),
+        // A faixa de atualização: some sozinha quando não há o que dizer,
+        // então não custa espaço no caso comum.
+        FaixaAtualizacao(servico: AtualizacaoService.instance),
+        // Antes do radar de proposito: ver os dados nao depende de conectar,
+        // entao o atalho nao deve ficar atras do que so serve para conectar.
+        _entrance(order: 1, child: _buildDadosButton()),
+        SizedBox(height: folga),
+        _entrance(
+          order: 2,
+          child: Center(
+            child: RadarPulse(isScanning: _isScanning, size: baixa ? 64 : 108),
+          ),
+        ),
+        SizedBox(height: folga),
+      ],
     );
   }
 
@@ -225,8 +312,8 @@ class _ConnectScreenState extends State<ConnectScreen>
         ),
         const SizedBox(height: AppSpacing.small),
         const Text(
-          'Procurando seu robo por Bluetooth Low Energy',
-          style: TextStyle(fontSize: 15, color: Colors.white38),
+          'Procurando seu robô por Bluetooth Low Energy',
+          style: TextStyle(fontSize: 15, color: AppColors.textoFraco),
         ),
       ],
     );
@@ -252,7 +339,7 @@ class _ConnectScreenState extends State<ConnectScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Dados do robo',
+                  'Dados do robô',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -261,8 +348,8 @@ class _ConnectScreenState extends State<ConnectScreen>
                 ),
                 SizedBox(height: 2),
                 Text(
-                  'Trajeto, bateria e historico — funciona sem conectar',
-                  style: TextStyle(color: Colors.white38, fontSize: 12),
+                  'Trajeto, bateria e histórico — funciona sem conectar',
+                  style: TextStyle(color: AppColors.textoFraco, fontSize: 12),
                 ),
               ],
             ),
@@ -273,26 +360,27 @@ class _ConnectScreenState extends State<ConnectScreen>
     );
   }
 
-  Widget _buildRadar() => RadarPulse(isScanning: _isScanning);
-
   Widget _buildDeviceList() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Robos por perto',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Colors.white70,
+            const Expanded(
+              child: Text(
+                'Robôs por perto',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white70,
+                ),
               ),
             ),
             IconButton(
               tooltip: 'Buscar novamente',
-              onPressed: _isScanning ? null : _startScan,
+              // Passa pelas permissoes de novo: a pessoa pode ter acabado de
+              // liberar o que faltava.
+              onPressed: _isScanning ? null : _setUpAndScan,
               icon: _isScanning
                   ? const SizedBox(
                       width: 20,
@@ -314,27 +402,27 @@ class _ConnectScreenState extends State<ConnectScreen>
             duration: AppDurations.swap,
             child: _results.isEmpty && !_isScanning
                 ? _buildEmptyState()
-                : ListView.separated(
+                : Column(
                     // A key diz ao AnimatedSwitcher que isto e outro widget:
                     // sem ela ele nao percebe a troca e nao anima nada.
                     key: const ValueKey('lista'),
-                    itemCount: _results.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) {
-                      final device = _results[i].device;
-                      final isBusy = _connectingId != null;
-                      return _TileEntrance(
-                        // A key e o endereco BLE: sem ela o Flutter reusaria
-                        // a posicao da lista e um robo novo herdaria a
-                        // animacao ja terminada do que estava ali antes.
-                        key: ValueKey(device.remoteId.str),
-                        child: DeviceTile(
-                          device: device,
-                          isConnecting: _connectingId == device.remoteId.str,
-                          onTap: isBusy ? null : () => _connect(device),
+                    children: [
+                      for (final (i, r) in _results.indexed)
+                        _TileEntrance(
+                          // A key e o endereco BLE: sem ela o Flutter reusaria
+                          // a posicao da lista e um robo novo herdaria a
+                          // animacao ja terminada do que estava ali antes.
+                          key: ValueKey(r.device.remoteId.str),
+                          child: Padding(
+                            padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+                            child: DeviceTile(
+                              device: r.device,
+                              isConnecting: _connectingId == r.device.remoteId.str,
+                              onTap: _connectingId != null ? null : () => _connect(r.device),
+                            ),
+                          ),
                         ),
-                      );
-                    },
+                    ],
                   ),
           ),
         ),
@@ -345,22 +433,30 @@ class _ConnectScreenState extends State<ConnectScreen>
   }
 
   Widget _buildEmptyState() {
-    return const Center(
-      key: ValueKey('vazio'),
+    final impedimento = _impedimento;
+    return Center(
+      key: const ValueKey('vazio'),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.bluetooth_searching, size: 48, color: Colors.white12),
-          SizedBox(height: AppSpacing.medium),
-          Text(
-            'Nenhum robo encontrado',
-            style: TextStyle(color: Colors.white38, fontSize: 15),
+          Icon(
+            impedimento == null ? Icons.bluetooth_searching : Icons.bluetooth_disabled,
+            size: 48,
+            color: impedimento == null ? Colors.white12 : AppColors.atencao,
           ),
-          SizedBox(height: AppSpacing.small),
+          const SizedBox(height: AppSpacing.medium),
           Text(
-            'Verifique se o robo esta ligado\ne dentro do alcance',
+            impedimento?.titulo ?? 'Nenhum robô encontrado',
+            style: TextStyle(
+              color: impedimento == null ? AppColors.textoFraco : AppColors.atencao,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.small),
+          Text(
+            impedimento?.comoResolver ?? 'Verifique se o robô está ligado\ne dentro do alcance',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white24, fontSize: 13),
+            style: const TextStyle(color: AppColors.textoFraco, fontSize: 13),
           ),
         ],
       ),
@@ -381,7 +477,7 @@ class _ConnectScreenState extends State<ConnectScreen>
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'BLE nao precisa de pareamento previo: so o robo estar ligado ja basta.',
+              'BLE não precisa de pareamento prévio: só o robô estar ligado já basta.',
               style: TextStyle(color: Colors.white54, fontSize: 12),
             ),
           ),

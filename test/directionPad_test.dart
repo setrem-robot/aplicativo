@@ -130,4 +130,113 @@ void main() {
 
     expect(released, isEmpty);
   });
+
+  testWidgets('dedo que escorrega dentro do botao continua andando', (
+    tester,
+  ) async {
+    final (pressed, released) = await pumpPad(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await tester.pump();
+    await gesture.moveBy(const Offset(25, 0));
+    await tester.pump();
+    expect(pressed, [RobotCommand.forward]);
+    expect(released, isEmpty);
+
+    await gesture.up();
+    expect(released.length, 1);
+  });
+
+  testWidgets('dedo que sai do botao para, uma vez so', (tester) async {
+    final (pressed, released) = await pumpPad(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await gesture.moveBy(const Offset(60, 0));
+    expect(released.length, 1);
+
+    // Voltar sem levantar o dedo nao religa.
+    await gesture.moveBy(const Offset(-60, 0));
+    await gesture.up();
+    await tester.pump();
+    expect(pressed.length, 1);
+    expect(released.length, 1);
+  });
+
+  testWidgets('toque cancelado pelo sistema para', (tester) async {
+    final (_, released) = await pumpPad(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await gesture.cancel();
+    await tester.pump();
+    expect(released.length, 1);
+  });
+
+  testWidgets('o app sair da frente com o dedo apertado para o robo', (
+    tester,
+  ) async {
+    final (_, released) = await pumpPad(tester);
+    await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    expect(released.length, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+  });
+
+  testWidgets('o app sumir direto, sem passar por inativo, para o robo', (
+    tester,
+  ) async {
+    final (_, released) = await pumpPad(tester);
+    await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    expect(released.length, 1);
+    // A volta passa por inativo, como o Flutter faz no celular.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+  });
+
+  testWidgets('com o app inativo, direcao nao comeca, mas o STOP vale', (
+    tester,
+  ) async {
+    final (pressed, released) = await pumpPad(tester);
+    final frente = tester.getCenter(find.byIcon(RobotCommand.forward.icon));
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.tapAt(frente);
+    expect(pressed, isEmpty);
+    await tester.tap(find.text('STOP'));
+    expect(released.length, 1);
+
+    // De volta, anda normalmente.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.tapAt(frente);
+    await tester.pump();
+    expect(pressed, [RobotCommand.forward]);
+    expect(released.length, 2);
+  });
+
+  testWidgets('levantar o dedo depois que a cruz sumiu nao da erro', (
+    tester,
+  ) async {
+    final (_, released) = await pumpPad(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon)),
+    );
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    await gesture.up();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(released.length, 1, reason: 'parou ao sumir, e uma vez so');
+  });
 }

@@ -23,6 +23,7 @@ enum Frescor {
   parado;
 
   factory Frescor.da(Duration idade) {
+    if (_noFuturo(idade)) return Frescor.parado;
     if (idade.inSeconds < 60) return Frescor.vivo;
     if (idade.inMinutes < 10) return Frescor.morno;
     return Frescor.parado;
@@ -34,14 +35,50 @@ enum Frescor {
     Frescor.parado => AppColors.parado,
   };
 
+  /// A [cor] para texto: o cinza de "parado" serve a ponto e traço, mas não se
+  /// lê como letra.
+  Color get corTexto => this == Frescor.parado ? AppColors.textoApagado : cor;
+
   /// Quanto o valor perde de presença. Recuar é o ponto: o número velho
   /// continua legível, mas para de disputar a atenção com o que está vivo.
+  /// Vale só para o número (veja `_Numero` no painel): os rótulos já são fracos
+  /// e, apagados junto, sumiriam.
   double get opacidade => switch (this) {
     Frescor.vivo => 1.0,
     Frescor.morno => 0.82,
-    Frescor.parado => 0.55,
+    Frescor.parado => 0.7,
   };
 }
+
+/// "agora", "há 3 min", "há 2 h", "há 5 d".
+///
+/// Arredondado de propósito: a diferença entre 42 e 43 segundos não muda
+/// decisão nenhuma, e um número que muda a cada segundo puxa o olho para o
+/// lugar errado da tela.
+String idadeEmTexto(Duration idade) {
+  if (_noFuturo(idade)) return 'hora incerta';
+  if (idade.inSeconds < 10) return 'agora';
+  if (idade.inSeconds < 60) return 'há ${idade.inSeconds}s';
+  if (idade.inMinutes < 60) return 'há ${idade.inMinutes} min';
+  if (idade.inHours < 24) return 'há ${idade.inHours} h';
+  return 'há ${idade.inDays} d';
+}
+
+/// "14:05" para hoje; "24/12 14:05" para qualquer outro dia. Só a hora faria
+/// uma leitura de ontem passar por uma de hoje.
+String horaOuData(DateTime momento) {
+  final hoje = DateUtils.isSameDay(momento, DateTime.now());
+  final hora = '${_dois(momento.hour)}:${_dois(momento.minute)}';
+  return hoje ? hora : '${diaMes(momento)} $hora';
+}
+
+String diaMes(DateTime momento) => '${_dois(momento.day)}/${_dois(momento.month)}';
+
+String _dois(int n) => n.toString().padLeft(2, '0');
+
+/// Leitura com hora à frente da API: o relógio do robô está errado, e não dá
+/// para saber de quando ela é. Até um minuto é desacerto normal entre relógios.
+bool _noFuturo(Duration idade) => idade.inSeconds < -60;
 
 /// O ponto que pulsa enquanto o dado é recente.
 ///

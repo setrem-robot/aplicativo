@@ -18,12 +18,12 @@ enum IaModo {
   nuvem(
     'nuvem',
     'IA Nuvem',
-    'Modelo maior na rede, com queda automatica para a local',
+    'Modelo maior na rede, com queda automática para a local',
   ),
   local(
     'local',
     'IA Local',
-    'Modelo no proprio robo: responde offline e mais rapido',
+    'Modelo no próprio robô: responde offline e mais rápido',
   );
 
   const IaModo(this.code, this.label, this.descricao);

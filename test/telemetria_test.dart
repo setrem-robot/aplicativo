@@ -170,4 +170,37 @@ void main() {
       expect(evento?.dados, isEmpty);
     });
   });
+
+  group('payload que não é objeto', () {
+    for (final dados in <Object>['ligado', 42, true, [1, 2]]) {
+      test('$dados não derruba o estado nem os outros itens', () {
+        final estado = EstadoRobo.fromJson({
+          'gerado_em': '2026-08-27T12:00:00Z',
+          'itens': {
+            'lidar': {'ts': '2026-08-27T12:00:00Z', 'idade_s': 1, 'dados': dados},
+            'bateria': {
+              'ts': '2026-08-27T12:00:00Z',
+              'idade_s': 1,
+              'dados': {'percentual': 83},
+            },
+          },
+        });
+        expect(estado.bateria!.numero('percentual'), 83);
+        expect(estado.itens['lidar']!.dados, {'valor': dados});
+      });
+
+      test('$dados aparece na lista de eventos', () {
+        final evento = EventoTelemetria.fromJson({
+          'ts': '2026-08-27T12:00:00Z',
+          'tipo': 'lidar',
+          'dados': dados,
+        });
+        expect(evento!.dados, {'valor': dados});
+      });
+    }
+
+    test('itens que não é objeto vira estado vazio', () {
+      expect(EstadoRobo.fromJson({'itens': 'nada'}).vazio, isTrue);
+    });
+  });
 }

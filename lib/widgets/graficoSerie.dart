@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
 import '../models/telemetria.dart';
+import 'frescor.dart';
 
 /// Um campo da telemetria ao longo do tempo.
 ///
@@ -48,8 +49,19 @@ class GraficoSerie extends StatefulWidget {
 }
 
 class _GraficoSerieState extends State<GraficoSerie> {
-  /// Índice do ponto embaixo do dedo, ou `null` quando ninguém está tocando.
-  int? _tocado;
+  /// O ponto embaixo do dedo, ou `null` quando ninguém está tocando. O ponto, e
+  /// não o índice: a série se renova sozinha, e com o dedo na tela o índice
+  /// passaria a ser de outro ponto, ou de nenhum.
+  PontoSerie? _tocado;
+
+  /// O ponto da série atual no instante [x], ou `null`. Logo depois de uma
+  /// atualização, o gráfico ainda pode responder com um ponto que já saiu.
+  PontoSerie? _pontoEm(double? x) {
+    for (final ponto in widget.pontos) {
+      if (ponto.instante.millisecondsSinceEpoch == x) return ponto;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +70,9 @@ class _GraficoSerieState extends State<GraficoSerie> {
       for (final ponto in pontos)
         FlSpot(ponto.instante.millisecondsSinceEpoch.toDouble(), ponto.valor),
     ];
+
+    final linha = _comLacunas(amostras);
+    final sozinhos = _isolados(linha);
 
     final valores = pontos.map((p) => p.valor);
     final menor = widget.minimoY ?? (valores.reduce(_menor) - _folga(valores));
@@ -70,7 +85,7 @@ class _GraficoSerieState extends State<GraficoSerie> {
     return Column(
       children: [
         _Leitura(
-          ponto: _tocado != null ? pontos[_tocado!] : pontos.last,
+          ponto: _tocado ?? pontos.last,
           unidade: widget.unidade,
           acompanhando: _tocado != null,
           cor: cor,
@@ -90,7 +105,7 @@ class _GraficoSerieState extends State<GraficoSerie> {
                 maxY: maior,
                 lineBarsData: [
                   LineChartBarData(
-                    spots: amostras,
+                    spots: linha,
                     gradient: LinearGradient(colors: [corClara, cor]),
                     barWidth: 2.5,
                     // Curva suave, e não reta entre pontos: os valores já são
@@ -100,7 +115,13 @@ class _GraficoSerieState extends State<GraficoSerie> {
                     isCurved: true,
                     curveSmoothness: 0.2,
                     preventCurveOverShooting: true,
-                    dotData: const FlDotData(show: false),
+                    // Só o ponto sem vizinho ganha bolinha: sem linha para
+                    // ligar, ele não apareceria.
+                    dotData: FlDotData(
+                      checkToShowDot: (ponto, _) => sozinhos.contains(ponto.x),
+                      getDotPainter: (_, __, ___, ____) =>
+                          FlDotCirclePainter(radius: 2.5, color: cor, strokeWidth: 0),
+                    ),
                     belowBarData: BarAreaData(
                       show: true,
                       gradient: LinearGradient(
@@ -172,7 +193,7 @@ class _GraficoSerieState extends State<GraficoSerie> {
                         return Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            _hora(DateTime.fromMillisecondsSinceEpoch(valor.toInt())),
+                            _marca(valor, meta.max - meta.min),
                             style: const TextStyle(color: AppColors.textoApagado, fontSize: 10),
                           ),
                         );
@@ -207,11 +228,11 @@ class _GraficoSerieState extends State<GraficoSerie> {
                       ),
                   ],
                   touchCallback: (evento, resposta) {
-                    final tocado = resposta?.lineBarSpots?.first.spotIndex;
+                    final x = resposta?.lineBarSpots?.first.x;
                     // Ao soltar, a leitura volta para o último ponto — o estado
                     // de repouso é "o valor mais recente", não o último tocado.
                     final solto = !evento.isInterestedForInteractions;
-                    setState(() => _tocado = solto ? null : tocado);
+                    setState(() => _tocado = solto ? null : _pontoEm(x));
                   },
                 ),
               ),
@@ -267,7 +288,7 @@ class _Leitura extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                _hora(ponto.instante),
+                horaOuData(ponto.instante),
                 style: TextStyle(
                   color: acompanhando ? cor : AppColors.textoFraco,
                   fontSize: 14,
@@ -387,10 +408,45 @@ double _folga(Iterable<double> valores) {
   return amplitude < 1 ? 1 : amplitude * 0.15;
 }
 
+/// A linha com um corte onde faltam dados.
+///
+/// A API devolve uma média por faixa de tempo e pula as vazias. Ligar os dois
+/// lados desenharia valores para as horas em que o robô estava desligado. O
+/// passo é a menor distância entre dois pontos.
+List<FlSpot> _comLacunas(List<FlSpot> amostras) {
+  if (amostras.length < 3) return amostras;
+  var passo = double.infinity;
+  for (var i = 1; i < amostras.length; i++) {
+    passo = _menor(passo, amostras[i].x - amostras[i - 1].x);
+  }
+  return [
+    for (var i = 0; i < amostras.length; i++) ...[
+      if (i > 0 && amostras[i].x - amostras[i - 1].x > passo * 1.5) FlSpot.nullSpot,
+      amostras[i],
+    ],
+  ];
+}
+
+/// O instante dos pontos sem vizinho nos dois lados.
+Set<double> _isolados(List<FlSpot> linha) => {
+  for (var i = 0; i < linha.length; i++)
+    if (linha[i].isNotNull() &&
+        (i == 0 || linha[i - 1].isNull()) &&
+        (i == linha.length - 1 || linha[i + 1].isNull()))
+      linha[i].x,
+};
+
 double? _intervaloDoEixo(List<FlSpot> amostras) {
   if (amostras.length < 2) return null;
   final duracao = amostras.last.x - amostras.first.x;
   return duracao <= 0 ? null : duracao / 4;
+}
+
+/// O rótulo do eixo: hora até um dia de janela; acima disso a mesma hora se
+/// repete, e o que distingue as marcas é o dia.
+String _marca(double valor, double janela) {
+  final momento = DateTime.fromMillisecondsSinceEpoch(valor.toInt());
+  return janela > const Duration(hours: 25).inMilliseconds ? diaMes(momento) : _hora(momento);
 }
 
 String _hora(DateTime momento) =>

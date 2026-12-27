@@ -74,17 +74,24 @@ class LeituraAtual {
   /// minuto, então passar disso significa que alguma coisa parou.
   bool get recente => idade.inSeconds < 60;
 
-  static LeituraAtual? fromJson(String tipo, Map<String, dynamic> json) {
+  static LeituraAtual? fromJson(String tipo, Map<String, dynamic> json, DateTime geradoEm) {
     final instante = _data(json['ts']);
     if (instante == null) return null;
-    final segundos = _numero(json['idade_s']) ?? 0;
+    // Sem a idade pronta, a conta é a mesma que a API faz: a hora dela menos a
+    // do dado. Zero diria "agora" sobre uma leitura de qualquer dia.
+    final segundos =
+        _numero(json['idade_s']) ?? geradoEm.difference(instante).inMilliseconds / 1000;
     return LeituraAtual(
       tipo: tipo,
       instante: instante,
       idade: Duration(milliseconds: (segundos * 1000).round()),
-      dados: (json['dados'] as Map?)?.cast<String, dynamic>() ?? const {},
+      dados: _objeto(json['dados']),
     );
   }
+
+  /// A mesma leitura, vista [tempo] depois de ter chegado ao app.
+  LeituraAtual depoisDe(Duration tempo) =>
+      LeituraAtual(tipo: tipo, instante: instante, idade: idade + tempo, dados: dados);
 
   /// Um campo do payload como número, ou `null` se não vier ou não for número.
   double? numero(String campo) => _numero(dados[campo]);
@@ -117,10 +124,26 @@ class LeituraAtual {
 
 /// O estado do robô agora: a última leitura de cada tipo.
 class EstadoRobo {
-  const EstadoRobo({required this.geradoEm, required this.itens});
+  const EstadoRobo({
+    required this.geradoEm,
+    required this.itens,
+    this.semNoticias = Duration.zero,
+  });
 
   final DateTime geradoEm;
   final Map<String, LeituraAtual> itens;
+
+  /// Há quanto tempo o app não consegue uma resposta nova da API. É outra coisa
+  /// que a idade dos dados: aqui quem está sem rede pode ser o celular.
+  final Duration semNoticias;
+
+  /// O mesmo estado, visto [tempo] depois de ter chegado: tudo envelhece junto.
+  /// Sem isto, a última resposta ficaria "de agora" enquanto a rede não volta.
+  EstadoRobo depoisDe(Duration tempo) => EstadoRobo(
+    geradoEm: geradoEm,
+    semNoticias: tempo,
+    itens: {for (final e in itens.entries) e.key: e.value.depoisDe(tempo)},
+  );
 
   LeituraAtual? get gps => itens['gps'];
   LeituraAtual? get bateria => itens['bateria'];
@@ -139,16 +162,17 @@ class EstadoRobo {
   bool get vazio => itens.isEmpty;
 
   factory EstadoRobo.fromJson(Map<String, dynamic> json) {
-    final brutos = (json['itens'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final brutos = json['itens'] is Map ? _objeto(json['itens']) : const <String, dynamic>{};
     final itens = <String, LeituraAtual>{};
+    final geradoEm = _data(json['gerado_em']) ?? DateTime.now();
     brutos.forEach((tipo, valor) {
       if (valor is Map) {
-        final leitura = LeituraAtual.fromJson(tipo, valor.cast<String, dynamic>());
+        final leitura = LeituraAtual.fromJson(tipo, valor.cast<String, dynamic>(), geradoEm);
         if (leitura != null) itens[tipo] = leitura;
       }
     });
     return EstadoRobo(
-      geradoEm: _data(json['gerado_em']) ?? DateTime.now(),
+      geradoEm: geradoEm,
       itens: itens,
     );
   }
@@ -190,7 +214,7 @@ class EventoTelemetria {
       instante: instante,
       tipo: json['tipo']?.toString() ?? '?',
       topico: json['topico']?.toString() ?? '',
-      dados: (json['dados'] as Map?)?.cast<String, dynamic>() ?? const {},
+      dados: _objeto(json['dados']),
     );
   }
 }
@@ -203,6 +227,13 @@ DateTime? _data(Object? valor) {
   // A API manda ISO 8601 com fuso; `toLocal` põe no fuso do celular, que é
   // como a pessoa espera ler a hora.
   return DateTime.tryParse(valor)?.toLocal();
+}
+
+/// O payload como objeto. O robô pode publicar um número ou um texto solto: ele
+/// entra em `valor`, para aparecer na lista de eventos em vez de sumir.
+Map<String, dynamic> _objeto(Object? valor) {
+  if (valor is Map) return valor.cast<String, dynamic>();
+  return valor == null ? const {} : {'valor': valor};
 }
 
 double? _numero(Object? valor) {

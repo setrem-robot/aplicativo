@@ -22,7 +22,7 @@ Widget _montar(_Fonte fonte, {Duration? atualizarACada}) {
       body: Carregando<int>(
         buscar: fonte.buscar,
         atualizarACada: atualizarACada,
-        construir: (context, n) => Text('leitura $n'),
+        construir: (context, n, _) => Text('leitura $n'),
       ),
     ),
   );

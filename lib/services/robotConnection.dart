@@ -52,6 +52,20 @@ class RobotConnection extends ChangeNotifier {
   StreamSubscription<BluetoothConnectionState>? _connectionSub;
   StreamSubscription<List<int>>? _notifySub;
 
+  /// O ultimo robo que ficou conectado, para [reconectar].
+  BluetoothDevice? _ultimo;
+
+  /// O robo que [connect] esta tentando, ate a tentativa terminar ou ser largada.
+  BluetoothDevice? _tentando;
+
+  /// O numero da conexao em vigor. Conectar demora, e nesse meio-tempo a pessoa
+  /// pode sair ou escolher outro robo; quem volta com um numero antigo desiste.
+  int _tentativa = 0;
+
+  /// O fechamento do link em andamento, se houver.
+  Future<void>? _fechando;
+  static const _limiteFechar = Duration(seconds: 5);
+
   ConnectionStatus _status = ConnectionStatus.disconnected;
   ConnectionStatus get status => _status;
 
@@ -73,9 +87,23 @@ class RobotConnection extends ChangeNotifier {
   /// [send] para o porque.
   Timer? _repeater;
 
+  /// O numero do ultimo pedido de movimento. Uma escrita demora, e enquanto ela
+  /// nao termina o dedo pode subir ou a conexao cair; quem volta dela com um
+  /// numero antigo sabe que ja nao manda em nada.
+  int _pedido = 0;
+
+  /// A escrita de movimento em andamento, se houver. Nunca ha duas: ver [_write].
+  Future<bool>? _escrevendo;
+
   /// De quanto em quanto tempo repetir. O lado do robo para os motores depois
   /// de 1 s sem noticias, entao isto da margem para tres repeticoes perdidas.
   static const _repeatInterval = Duration(milliseconds: 300);
+
+  /// Quantas vezes o STOP vai de novo depois da primeira.
+  static const _reforcosDoStop = 2;
+
+  /// Quanto o fechamento do link espera pelo ultimo STOP.
+  static const _limiteUltimoStop = Duration(milliseconds: 300);
 
   /// `null` = sem erro.
   String? _lastError;
@@ -109,50 +137,68 @@ class RobotConnection extends ChangeNotifier {
   }
 
   Future<bool> connect(BluetoothDevice device) async {
+    // Sobra de uma conexao anterior (escuta, repeticao) nao pode agir nesta.
+    final anterior = _soltar();
+    if (anterior != null && anterior != device) _fechar(anterior);
+    final tentativa = _tentativa;
+    void conferir() {
+      if (tentativa != _tentativa) throw Exception('A tentativa foi largada.');
+    }
+
+    _tentando = device;
     _lastError = null;
     _status = ConnectionStatus.connecting;
     notifyListeners();
 
-    await FlutterBluePlus.stopScan();
-
     try {
+      // O fechamento atrasado derrubaria a conexao nova com o mesmo robo. Mas
+      // com limite: um link que nao fecha nao pode prender a reconexao.
+      await _fechando?.timeout(_limiteFechar, onTimeout: () {});
+      await FlutterBluePlus.stopScan();
+      conferir();
       // License.nonprofit: projeto academico sem fins lucrativos (PIE da
       // Setrem) -- exigido pela licenca do flutter_blue_plus.
       await device.connect(
         license: License.nonprofit,
         timeout: const Duration(seconds: 10),
       );
+      conferir();
 
       // No BLE nao existe "onDone" de stream como no Classic; o estado da
       // conexao e o unico sinal confiavel de que o robo caiu.
       _connectionSub = device.connectionState.listen((state) {
         if (state == BluetoothConnectionState.disconnected) {
-          _handleDrop('O robo encerrou a conexao.');
+          _handleDrop('O robô encerrou a conexão.');
         }
       });
 
       final services = await device.discoverServices();
+      conferir();
       final service = services.firstWhere(
         (s) => s.uuid == RobotBleIds.serviceUuid,
         orElse: () =>
-            throw Exception('O robo nao expoe o servico BLE esperado.'),
+            throw Exception('O robô não expõe o serviço BLE esperado.'),
       );
 
       _rxCharacteristic = service.characteristics.firstWhere(
         (c) => c.uuid == RobotBleIds.rxCharacteristicUuid,
         orElse: () =>
-            throw Exception('Servico BLE sem a caracteristica de comando.'),
+            throw Exception('Serviço BLE sem a característica de comando.'),
       );
 
       final txCharacteristic = service.characteristics.firstWhere(
         (c) => c.uuid == RobotBleIds.txCharacteristicUuid,
         orElse: () =>
-            throw Exception('Servico BLE sem a caracteristica de resposta.'),
+            throw Exception('Serviço BLE sem a característica de resposta.'),
       );
       await txCharacteristic.setNotifyValue(true);
+      // O robo pode ter caido no meio do caminho: `_soltar` ja limpou tudo, e
+      // seguir daqui mostraria "conectado" sem conexao nenhuma.
+      conferir();
       _notifySub = txCharacteristic.onValueReceived.listen(_onDataFromRobot);
 
-      _device = device;
+      _tentando = null;
+      _device = _ultimo = device;
       _deviceName = device.platformName.isNotEmpty
           ? device.platformName
           : device.remoteId.str;
@@ -163,18 +209,29 @@ class RobotConnection extends ChangeNotifier {
       // marcado, os dois lados discordariam ate o primeiro toque no switch.
       // Empurrar a escolha atual aqui alinha os dois logo na conexao.
       await _enviarIaModo();
-      return true;
+      return isConnected;
     } catch (e) {
-      _lastError = 'Falha ao conectar. Verifique se o robo esta ligado.';
-      _status = ConnectionStatus.disconnected;
-      await device.disconnect();
-      _device = null;
-      notifyListeners();
+      if (tentativa == _tentativa) {
+        _soltar();
+        _lastError = 'Falha ao conectar. Verifique se o robô está ligado.';
+        notifyListeners();
+      }
+      // Uma tentativa mais nova com este mesmo robo ja e dona do link.
+      if (_tentando != device && _device != device) _fechar(device);
       return false;
     }
   }
 
-  /// Manda o comando e, se for movimento, continua mandando ate parar.
+  /// Tenta de novo o ultimo robo. So a pessoa chama isto, tocando no botao: o
+  /// app nunca reconecta sozinho, e a volta comeca sempre parada.
+  Future<bool> reconectar() async {
+    final device = _ultimo;
+    if (device == null || _status != ConnectionStatus.disconnected) return false;
+    return connect(device);
+  }
+
+  /// Manda o comando e, se for movimento, continua mandando ate parar. O STOP
+  /// vai mais [_reforcosDoStop] vezes e se cala.
   ///
   /// A repeticao nao e capricho: o app manda o comando quando o dedo desce e
   /// `stop` quando o dedo sobe, e entre os dois nao passa nada. Se a conexao
@@ -187,22 +244,51 @@ class RobotConnection extends ChangeNotifier {
   /// Payload `{"cmd":"F"}\n` -- a ponte BLE do robo espera exatamente esse
   /// formato; mudou aqui, muda la tambem.
   Future<void> send(RobotCommand command) async {
-    _repeater?.cancel();
-    _repeater = null;
+    _stopRepeating();
+    final pedido = _pedido;
+
+    // Espera a vez aqui, e nao na fila do Bluetooth: enquanto espera, um pedido
+    // mais novo ainda pode tomar o lugar deste.
+    while (_escrevendo != null) {
+      await _escrevendo;
+      if (pedido != _pedido) return;
+    }
 
     final enviou = await _write(command);
-    if (!enviou) return;
+    // Chegou um pedido mais novo durante a escrita (o STOP, quase sempre): sem
+    // esta conferencia o FRENTE atrasado ligaria a repeticao depois dele, e o
+    // robo seguiria andando com o dedo fora da tela.
+    if (!enviou || pedido != _pedido) return;
 
     _lastCommand = command;
     notifyListeners();
 
-    if (command != RobotCommand.stop) {
-      _repeater = Timer.periodic(_repeatInterval, (_) => _write(command));
-    }
+    _repeater = Timer.periodic(_repeatInterval, (timer) {
+      // A anterior ainda nao saiu: pula a vez em vez de entrar na fila.
+      if (_escrevendo == null) _write(command);
+      // O STOP tambem se repete, mas so um pouco: a escrita e sem confirmacao,
+      // e um STOP perdido custaria ate 1 s de robo andando.
+      if (command == RobotCommand.stop && timer.tick >= _reforcosDoStop) {
+        timer.cancel();
+      }
+    });
   }
 
-  Future<bool> _write(RobotCommand command) =>
-      _writeRaw('{"cmd":"${command.code}"}');
+  /// Manda uma letra ao robo, no maximo uma por vez.
+  ///
+  /// O `flutter_blue_plus` poe as escritas em fila e espera ate 15 s por cada
+  /// uma. Com o radio ruim, a repeticao a cada 300 ms encheria essa fila de
+  /// FRENTE e o STOP sairia por ultimo -- com o robo andando ate la, porque
+  /// cada FRENTE atrasado convence o vigia dos motores de que esta tudo bem.
+  Future<bool> _write(RobotCommand command) {
+    late final Future<bool> esta;
+    esta = _writeRaw('{"cmd":"${command.code}"}').whenComplete(() {
+      // So libera a vez se ela ainda for desta escrita: a de uma conexao que
+      // caiu pode terminar com outra ja no lugar.
+      if (identical(_escrevendo, esta)) _escrevendo = null;
+    });
+    return _escrevendo = esta;
+  }
 
   /// Troca a IA do robo (switch da tela de controle).
   ///
@@ -256,7 +342,10 @@ class RobotConnection extends ChangeNotifier {
       await characteristic.write(utf8.encode('$linhaJson\n'), withoutResponse: true);
       return true;
     } catch (e) {
-      _handleDrop('Nao foi possivel enviar o comando.');
+      // Falha de uma conexao que ja foi trocada nao derruba a atual.
+      if (identical(characteristic, _rxCharacteristic)) {
+        _handleDrop('Não foi possível enviar o comando.');
+      }
       return false;
     }
   }
@@ -278,24 +367,82 @@ class RobotConnection extends ChangeNotifier {
     return true;
   }
 
+  /// Encerra o movimento em vigor, inclusive o que ainda esta sendo escrito.
   void _stopRepeating() {
+    _pedido++;
     _repeater?.cancel();
     _repeater = null;
   }
 
+  /// Larga o robo: manda um ultimo STOP e fecha o link.
   Future<void> disconnect() async {
+    final rx = _rxCharacteristic;
+    // Primeiro solta tudo, depois espera o radio: fechar o link pode levar
+    // segundos, e um toque nesse meio-tempo ligaria uma repeticao que
+    // sobreviveria ate a proxima conexao.
+    // Uma tentativa em andamento conta: sair no meio dela tambem fecha o link.
+    final tentando = _tentando;
+    final device = _soltar() ?? tentando;
+    notifyListeners();
+    if (device != null) await _fechar(device, antes: _ultimoStop(rx));
+  }
+
+  /// O STOP de quem sai com o dedo no botao. Vai direto na caracteristica
+  /// porque a conexao ja foi solta, e desiste em [_limiteUltimoStop]: com o
+  /// radio preso, fechar o link logo e o que faz o robo parar.
+  Future<void> _ultimoStop(BluetoothCharacteristic? rx) async {
+    try {
+      await rx
+          ?.write(
+            utf8.encode('{"cmd":"${RobotCommand.stop.code}"}\n'),
+            withoutResponse: true,
+          )
+          .timeout(_limiteUltimoStop);
+    } catch (e) {
+      debugPrint('O ultimo STOP nao saiu: $e');
+    }
+  }
+
+  /// Esquece a conexao atual, sem tocar no radio. Devolve o aparelho que
+  /// estava em uso, para quem chamou fechar o link.
+  BluetoothDevice? _soltar() {
+    // Sem isto o timer continuaria acordando para escrever numa caracteristica
+    // que nao existe mais, uma vez a cada 300 ms, para sempre.
     _stopRepeating();
-    await _notifySub?.cancel();
+    _tentativa++;
+    _tentando = null;
+    // A escrita presa era da conexao velha; a proxima nao espera por ela.
+    _escrevendo = null;
+    _notifySub?.cancel();
     _notifySub = null;
-    await _connectionSub?.cancel();
+    _connectionSub?.cancel();
     _connectionSub = null;
-    await _device?.disconnect();
+    final device = _device;
     _device = null;
     _rxCharacteristic = null;
     _deviceName = null;
     _lastCommand = RobotCommand.stop;
     _status = ConnectionStatus.disconnected;
-    notifyListeners();
+    return device;
+  }
+
+  /// Fecha o link de verdade. `queue: false` passa na frente das escritas
+  /// presas, que esperariam ate 15 s. [antes] e o que ainda precisa sair por ele.
+  Future<void> _fechar(BluetoothDevice device, {Future<void>? antes}) {
+    late final Future<void> este;
+    este = _desligar(device, antes).whenComplete(() {
+      if (identical(_fechando, este)) _fechando = null;
+    });
+    return _fechando = este;
+  }
+
+  Future<void> _desligar(BluetoothDevice device, Future<void>? antes) async {
+    try {
+      if (antes != null) await antes;
+      await device.disconnect(queue: false);
+    } catch (e) {
+      debugPrint('Falha ao fechar o link: $e');
+    }
   }
 
   void _onDataFromRobot(List<int> data) {
@@ -308,17 +455,12 @@ class RobotConnection extends ChangeNotifier {
 
   void _handleDrop(String reason) {
     if (_status == ConnectionStatus.disconnected) return;
-    // Sem isto o timer continuaria acordando para escrever numa caracteristica
-    // que nao existe mais, uma vez a cada 300 ms, para sempre.
-    _stopRepeating();
+    // Soltar a referencia nao basta: com o link de pe, o robo nao percebe que
+    // perdeu o controle (a ponte so manda a parada de emergencia quando o link
+    // cai) e o app ja nao teria como mandar o STOP.
+    final device = _soltar();
+    if (device != null) _fechar(device);
     _lastError = reason;
-    _status = ConnectionStatus.disconnected;
-    _notifySub?.cancel();
-    _notifySub = null;
-    _connectionSub?.cancel();
-    _connectionSub = null;
-    _device = null;
-    _rxCharacteristic = null;
     notifyListeners();
   }
 

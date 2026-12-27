@@ -21,41 +21,70 @@ class ControlScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final robot = RobotConnection.instance;
+    // Em tela baixa a legenda sai e as folgas encolhem: a altura vai para a
+    // cruz, que precisa de botoes de pelo menos 48 px. As barras do Android ja
+    // estao descontadas.
+    final tela = MediaQuery.of(context);
+    final baixa = tela.size.height - tela.padding.vertical < 720;
 
     return ListenableBuilder(
       listenable: robot,
       builder: (context, _) {
-        return Scaffold(
-          body: Stack(
-            children: [
-              const BrandGlow(alignment: Alignment(0, 0.35)),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.large,
-                    vertical: 20,
-                  ),
-                  child: Column(
-                    children: [
-                      _TopBar(robot: robot),
-                      const SizedBox(height: 20),
-                      _StatusCard(robot: robot),
-                      const SizedBox(height: 14),
-                      _IaSwitchCard(robot: robot),
-                      const Spacer(),
-                      DirectionPad(
-                        enabled: robot.isConnected,
-                        onPress: robot.send,
-                        onRelease: () => robot.send(RobotCommand.stop),
-                      ),
-                      const Spacer(),
-                      const _CommandLegend(),
-                      const SizedBox(height: AppSpacing.medium),
-                    ],
+        return PopScope(
+          // Sair da tela por qualquer caminho -- o botao daqui, o voltar do
+          // Android, o gesto do iOS -- larga o robo. Sem isto o link ficava de
+          // pe sem ninguem com o STOP na mao.
+          onPopInvokedWithResult: (saiu, _) {
+            if (saiu) robot.disconnect();
+          },
+          child: Scaffold(
+            body: Stack(
+              children: [
+                const BrandGlow(alignment: Alignment(0, 0.35)),
+                SafeArea(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppSpacing.large,
+                      vertical: baixa ? AppSpacing.small : 20,
+                    ),
+                    child: Column(
+                      children: [
+                        _TopBar(robot: robot),
+                        SizedBox(height: baixa ? 12 : 20),
+                        _StatusCard(robot: robot),
+                        SizedBox(height: baixa ? 8 : 14),
+                        _IaSwitchCard(robot: robot),
+                        // Em celular baixo a cruz encolhe: sem isto a re ficava
+                        // cortada embaixo. Rolar nao serve, porque o dedo que
+                        // segura um botao arrastaria a tela.
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.small,
+                            ),
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: DirectionPad(
+                                  enabled: robot.isConnected,
+                                  onPress: robot.send,
+                                  onRelease: () =>
+                                      robot.send(RobotCommand.stop),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (!baixa) ...[
+                          const _CommandLegend(),
+                          const SizedBox(height: AppSpacing.medium),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -69,21 +98,22 @@ class _TopBar extends StatelessWidget {
 
   final RobotConnection robot;
 
-  Future<void> _disconnect(BuildContext context) async {
-    final navigator = Navigator.of(context);
-    await robot.disconnect();
-    // `pop` devolve para a tela de conexao, que continua viva por baixo.
-    if (navigator.canPop()) navigator.pop();
-  }
-
   @override
   Widget build(BuildContext context) {
     final connected = robot.isConnected;
+    // As mesmas palavras e cores do [_StatusCard], logo abaixo.
+    final (estado, cor) = switch (robot.status) {
+      ConnectionStatus.connected => ('Conectado', AppColors.success),
+      ConnectionStatus.connecting => ('Reconectando…', AppColors.atencao),
+      ConnectionStatus.disconnected => ('Desconectado', Colors.redAccent),
+    };
 
     return Row(
       children: [
         AppCard(
-          onTap: () => _disconnect(context),
+          // Volta para a tela de conexao, que continua viva por baixo; quem
+          // desconecta e o PopScope da tela.
+          onTap: () => Navigator.of(context).maybePop(),
           padding: const EdgeInsets.all(10),
           child: const Icon(
             Icons.bluetooth_disabled,
@@ -97,7 +127,7 @@ class _TopBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                robot.deviceName ?? 'Robo',
+                robot.deviceName ?? 'Robô',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16,
@@ -106,23 +136,28 @@ class _TopBar extends StatelessWidget {
               ),
               Row(
                 children: [
-                  _StatusDot(connected: connected),
+                  _StatusDot(connected: connected, cor: cor),
                   const SizedBox(width: 5),
                   // AnimatedDefaultTextStyle: a cor viaja de ciano a vermelho
                   // quando a conexao cai, em vez de trocar num quadro so.
-                  AnimatedDefaultTextStyle(
-                    duration: AppDurations.swap,
-                    style: TextStyle(
-                      color: connected ? AppColors.success : Colors.red,
-                      fontSize: 12,
+                  // Com letra grande ele encolhe, em vez de passar por baixo do
+                  // botao de rota.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedDefaultTextStyle(
+                        duration: AppDurations.swap,
+                        style: TextStyle(color: cor, fontSize: 12),
+                        child: Text(estado),
+                      ),
                     ),
-                    child: Text(connected ? 'Conectado' : 'Desconectado'),
                   ),
                 ],
               ),
             ],
           ),
         ),
+        const SizedBox(width: AppSpacing.small),
         AppCard(
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const RotaSeguraScreen()),
@@ -164,57 +199,91 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final connected = robot.isConnected;
+    final reconectando = robot.status == ConnectionStatus.connecting;
+    final motivo = robot.lastError;
     final isMoving = connected && robot.lastCommand != RobotCommand.stop;
 
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          IconBadge(
-            icon: connected ? Icons.sports_esports : Icons.link_off,
-            size: 40,
-            color: connected ? AppColors.primary : Colors.redAccent,
+          Row(
+            children: [
+              IconBadge(
+                icon: connected ? Icons.sports_esports : Icons.link_off,
+                size: 40,
+                color: connected ? AppColors.primary : Colors.redAccent,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Na queda, o motivo embaixo ocupa o lugar deste rotulo: a tela
+                    // nao tem altura sobrando em celular pequeno.
+                    if (connected) ...[
+                      const Text(
+                        'STATUS ATUAL',
+                        style: TextStyle(
+                          color: Colors.white38,
+                          fontSize: 10,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                    ],
+                    // O rotulo muda a cada toque na cruz. Trocar o texto seco
+                    // fazia a linha "piscar"; com o switcher ele se dissolve.
+                    // Numa linha so: a segunda tiraria altura da cruz.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedSwitcher(
+                        duration: AppDurations.press,
+                        child: Text(
+                          connected
+                              ? robot.lastCommand.label
+                              : reconectando
+                                  ? 'RECONECTANDO…'
+                                  : 'CONEXÃO PERDIDA',
+                          // A key e o proprio texto: sem ela o switcher acha que e
+                          // o mesmo widget e nao anima a troca.
+                          key: ValueKey(
+                            connected ? robot.lastCommand : robot.status,
+                          ),
+                          style: TextStyle(
+                            color: reconectando
+                                ? AppColors.atencao
+                                : !connected
+                                ? Colors.redAccent
+                                : isMoving
+                                    ? AppColors.primary
+                                    : Colors.white54,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (!connected && motivo != null)
+                      Text(
+                        motivo,
+                        style: const TextStyle(color: AppColors.textoFraco, fontSize: 12),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'STATUS ATUAL',
-                  style: TextStyle(
-                    color: Colors.white38,
-                    fontSize: 10,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                // O rotulo muda a cada toque na cruz. Trocar o texto seco
-                // fazia a linha "piscar"; com o switcher ele se dissolve.
-                AnimatedSwitcher(
-                  duration: AppDurations.press,
-                  child: Text(
-                    connected ? robot.lastCommand.label : 'CONEXAO PERDIDA',
-                    // A key e o proprio texto: sem ela o switcher acha que e
-                    // o mesmo widget e nao anima a troca.
-                    key: ValueKey(
-                      connected ? robot.lastCommand : 'perdida',
-                    ),
-                    style: TextStyle(
-                      color: !connected
-                          ? Colors.redAccent
-                          : isMoving
-                              ? AppColors.primary
-                              : Colors.white54,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
-              ],
+          // Embaixo, e nao ao lado: com letra grande o titulo nao caberia.
+          // Sem motivo foi a pessoa que saiu, e a tela ja esta fechando.
+          if (!connected && !reconectando && motivo != null)
+            TextButton(
+              onPressed: robot.reconectar,
+              style: TextButton.styleFrom(foregroundColor: AppColors.primary),
+              child: const Text('Reconectar'),
             ),
-          ),
         ],
       ),
     );
@@ -241,7 +310,7 @@ class _IaSwitchCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'INTELIGENCIA',
+            'INTELIGÊNCIA',
             style: TextStyle(
               color: Colors.white38,
               fontSize: 10,
@@ -288,14 +357,19 @@ class _RotuloIa extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedDefaultTextStyle(
-      duration: AppDurations.swap,
-      style: TextStyle(
-        color: ativo ? AppColors.primary : Colors.white38,
-        fontSize: 12,
-        fontWeight: ativo ? FontWeight.w700 : FontWeight.w500,
+    return Flexible(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: AnimatedDefaultTextStyle(
+          duration: AppDurations.swap,
+          style: TextStyle(
+            color: ativo ? AppColors.primary : Colors.white38,
+            fontSize: 12,
+            fontWeight: ativo ? FontWeight.w700 : FontWeight.w500,
+          ),
+          child: Text(texto),
+        ),
       ),
-      child: Text(texto),
     );
   }
 }
@@ -330,11 +404,12 @@ class _CommandLegend extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(
-                  command.label,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white24, fontSize: 9),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    command.label,
+                    style: const TextStyle(color: Colors.white24, fontSize: 9),
+                  ),
                 ),
               ],
             ),
@@ -347,13 +422,14 @@ class _CommandLegend extends StatelessWidget {
 
 /// O pontinho ao lado de "Conectado".
 ///
-/// Quando conectado ele respira devagar; caido, fica parado em vermelho. Um
+/// Quando conectado ele respira devagar; caido, fica parado. Um
 /// ponto que pulsa diz "o link esta vivo agora" -- um ponto ciano parado
 /// poderia ser so uma tela congelada.
 class _StatusDot extends StatefulWidget {
-  const _StatusDot({required this.connected});
+  const _StatusDot({required this.connected, required this.cor});
 
   final bool connected;
+  final Color cor;
 
   @override
   State<_StatusDot> createState() => _StatusDotState();
@@ -393,7 +469,7 @@ class _StatusDotState extends State<_StatusDot>
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.connected ? AppColors.success : Colors.red;
+    final color = widget.cor;
 
     return AnimatedBuilder(
       animation: _controller,

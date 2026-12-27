@@ -189,7 +189,7 @@ class _Cartao extends StatelessWidget {
                           if (atual != null) ...[
                             Text(
                               idadeEmTexto(atual.idade),
-                              style: AppText.meta.copyWith(color: frescor.cor),
+                              style: AppText.meta.copyWith(color: frescor.corTexto),
                             ),
                             const SizedBox(width: 4),
                             PulsoFrescor(frescor: frescor, tamanho: 6),
@@ -197,12 +197,7 @@ class _Cartao extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      // A opacidade é o que faz o dado velho recuar sem sumir.
-                      AnimatedOpacity(
-                        duration: AppDurations.swap,
-                        opacity: frescor.opacidade,
-                        child: child,
-                      ),
+                      _FrescorDoCartao(frescor: frescor, child: child),
                     ],
                   ),
                 ),
@@ -215,17 +210,32 @@ class _Cartao extends StatelessWidget {
   }
 }
 
-/// "agora", "há 3 min", "há 2 h", "há 5 d".
-///
-/// Arredondado de propósito: a diferença entre 42 e 43 segundos não muda
-/// decisão nenhuma, e um número que muda a cada segundo puxa o olho para o
-/// lugar errado da tela.
-String idadeEmTexto(Duration idade) {
-  if (idade.inSeconds < 10) return 'agora';
-  if (idade.inSeconds < 60) return 'há ${idade.inSeconds}s';
-  if (idade.inMinutes < 60) return 'há ${idade.inMinutes} min';
-  if (idade.inHours < 24) return 'há ${idade.inHours} h';
-  return 'há ${idade.inDays} d';
+/// Leva o [Frescor] do cartão até os números dentro dele.
+class _FrescorDoCartao extends InheritedWidget {
+  const _FrescorDoCartao({required this.frescor, required super.child});
+
+  final Frescor frescor;
+
+  @override
+  bool updateShouldNotify(_FrescorDoCartao antigo) => antigo.frescor != frescor;
+}
+
+/// Um valor lido do robô, ou a barra que o desenha. A opacidade é o que faz o
+/// dado velho recuar sem sumir; o rótulo ao lado fica de fora e continua legível.
+class _Numero extends StatelessWidget {
+  const _Numero({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final cartao = context.dependOnInheritedWidgetOfExactType<_FrescorDoCartao>()!;
+    return AnimatedOpacity(
+      duration: AppDurations.swap,
+      opacity: cartao.frescor.opacidade,
+      child: child,
+    );
+  }
 }
 
 class _SemLeitura extends StatelessWidget {
@@ -255,29 +265,33 @@ class _Cabecalho extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final leituras = [estado.bateria, estado.gps, estado.motores, estado.wifi]
-        .whereType<LeituraAtual>()
-        .toList();
-    final maisFresca = leituras.isEmpty
-        ? null
-        : leituras.reduce((a, b) => a.idade < b.idade ? a : b);
-    final frescor =
-        maisFresca == null ? Frescor.parado : Frescor.da(maisFresca.idade);
+    // Todas, inclusive um tipo que o app não conhece: qualquer mensagem prova
+    // que o robô está de pé.
+    final leituras = estado.itens.values;
+    final frescor = leituras
+        .map((leitura) => Frescor.da(leitura.idade))
+        .fold(Frescor.parado, (a, b) => a.index < b.index ? a : b);
 
-    final titulo = switch (frescor) {
+    // Sem resposta da API, o silêncio pode ser do celular: acusar o robô seria
+    // chutar.
+    final semContato = Frescor.da(estado.semNoticias) != Frescor.vivo;
+
+    final titulo = semContato ? 'O app está sem contato' : switch (frescor) {
       Frescor.vivo => 'Atlas está publicando',
       Frescor.morno => 'Sem publicar há pouco',
       Frescor.parado => 'Atlas está em silêncio',
     };
-    final detalhe = switch (frescor) {
+    final detalhe = semContato
+        ? 'não dá para saber se a Atlas está publicando agora'
+        : switch (frescor) {
       Frescor.vivo => 'os dados abaixo são de agora',
       Frescor.morno => 'os dados abaixo ainda valem, mas não são de agora',
-      Frescor.parado => 'os dados abaixo são o último que se soube dele',
+      Frescor.parado => 'os dados abaixo são o último que se soube dela',
     };
 
     return Row(
       children: [
-        PulsoFrescor(frescor: frescor, tamanho: 9),
+        PulsoFrescor(frescor: semContato ? Frescor.morno : frescor, tamanho: 9),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -286,7 +300,7 @@ class _Cabecalho extends StatelessWidget {
               Text(
                 titulo,
                 style: TextStyle(
-                  color: frescor.cor,
+                  color: semContato ? AppColors.atencao : frescor.corTexto,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
@@ -335,9 +349,11 @@ class _CartaoBateria extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    ValorAnimado(
-                      valor: percentual,
-                      estilo: AppText.valor.copyWith(color: _corDaCarga(percentual)),
+                    _Numero(
+                      child: ValorAnimado(
+                        valor: percentual,
+                        estilo: AppText.valor.copyWith(color: _corDaCarga(percentual)),
+                      ),
                     ),
                     const SizedBox(width: 2),
                     const Text('%', style: AppText.unidade),
@@ -353,7 +369,9 @@ class _CartaoBateria extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                _BarraCarga(percentual: percentual, cor: _corDaCarga(percentual)),
+                _Numero(
+                  child: _BarraCarga(percentual: percentual, cor: _corDaCarga(percentual)),
+                ),
               ],
             ),
     );
@@ -427,9 +445,11 @@ class _CartaoPosicao extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}',
-                  style: AppText.valorMedio,
+                _Numero(
+                  child: Text(
+                    '${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}',
+                    style: AppText.valorMedio,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -486,9 +506,11 @@ class _CartaoMotores extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  acao.toUpperCase(),
-                  style: AppText.valor.copyWith(fontSize: 24, letterSpacing: 1.5),
+                _Numero(
+                  child: Text(
+                    acao.toUpperCase(),
+                    style: AppText.valor.copyWith(fontSize: 24, letterSpacing: 1.5),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 // Os dois lados separados, e não só a velocidade: é o que mostra
@@ -534,10 +556,12 @@ class _Lado extends StatelessWidget {
           children: [
             Text(nome, style: AppText.meta),
             const Spacer(),
-            ValorAnimado(
-              valor: v,
-              casas: 2,
-              estilo: AppText.valorMedio.copyWith(fontSize: 15, color: cor),
+            _Numero(
+              child: ValorAnimado(
+                valor: v,
+                casas: 2,
+                estilo: AppText.valorMedio.copyWith(fontSize: 15, color: cor),
+              ),
             ),
           ],
         ),
@@ -622,10 +646,12 @@ class _CartaoSistema extends StatelessWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     if (temp != null) ...[
-                      ValorAnimado(
-                        valor: temp,
-                        casas: 1,
-                        estilo: AppText.valor.copyWith(color: _corTemp(temp)),
+                      _Numero(
+                        child: ValorAnimado(
+                          valor: temp,
+                          casas: 1,
+                          estilo: AppText.valor.copyWith(color: _corTemp(temp)),
+                        ),
                       ),
                       const SizedBox(width: 2),
                       const Text('°C', style: AppText.unidade),
@@ -638,9 +664,11 @@ class _CartaoSistema extends StatelessWidget {
                         children: [
                           const Text('ligado há', style: AppText.meta),
                           const SizedBox(height: 2),
-                          Text(
-                            _uptimeTexto(atual.numero('uptime_s')!),
-                            style: AppText.valorMedio.copyWith(fontSize: 15),
+                          _Numero(
+                            child: Text(
+                              _uptimeTexto(atual.numero('uptime_s')!),
+                              style: AppText.valorMedio.copyWith(fontSize: 15),
+                            ),
                           ),
                         ],
                       ),
@@ -706,9 +734,11 @@ class _MiniMedidor extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(
-              valor == null ? '—' : valor.toStringAsFixed(0),
-              style: AppText.valorMedio.copyWith(color: cor, fontSize: 22),
+            _Numero(
+              child: Text(
+                valor == null ? '—' : valor.toStringAsFixed(0),
+                style: AppText.valorMedio.copyWith(color: cor, fontSize: 22),
+              ),
             ),
             if (valor != null)
               const Padding(
@@ -718,7 +748,7 @@ class _MiniMedidor extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        _BarraCarga(percentual: valor ?? 0, cor: cor),
+        _Numero(child: _BarraCarga(percentual: valor ?? 0, cor: cor)),
       ],
     );
   }
@@ -772,25 +802,27 @@ class _BarraNucleo extends StatelessWidget {
         // Trilho de 22px de altura com o preenchimento subindo de baixo: uma
         // coluna curta é mais legível que uma barra fina quando há quatro
         // lado a lado num celular.
-        SizedBox(
-          height: 22,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                Container(color: Colors.white.withValues(alpha: 0.06)),
-                TweenAnimationBuilder<double>(
-                  tween: Tween(end: v),
-                  duration: AppDurations.enter,
-                  curve: Curves.easeOutCubic,
-                  builder: (context, altura, _) => FractionallySizedBox(
-                    heightFactor: altura,
-                    widthFactor: 1,
-                    child: Container(color: cor),
+        _Numero(
+          child: SizedBox(
+            height: 22,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: Stack(
+                alignment: Alignment.bottomCenter,
+                children: [
+                  Container(color: Colors.white.withValues(alpha: 0.06)),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(end: v),
+                    duration: AppDurations.enter,
+                    curve: Curves.easeOutCubic,
+                    builder: (context, altura, _) => FractionallySizedBox(
+                      heightFactor: altura,
+                      widthFactor: 1,
+                      child: Container(color: cor),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1084,7 +1116,13 @@ class _LinhaConversa extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            ValorAnimado(valor: valor, casas: casas, estilo: AppText.valor.copyWith(color: cor)),
+            _Numero(
+              child: ValorAnimado(
+                valor: valor,
+                casas: casas,
+                estilo: AppText.valor.copyWith(color: cor),
+              ),
+            ),
             const SizedBox(width: 4),
             Text(unidade, style: AppText.unidade),
             const Spacer(),

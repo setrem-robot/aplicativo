@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -5,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import '../app/theme.dart';
 import '../models/telemetria.dart';
 import 'camadaOsm.dart';
+import 'frescor.dart';
 
 /// O percurso do robô desenhado sobre o mapa.
 ///
@@ -23,6 +26,7 @@ class MapaTrajeto extends StatefulWidget {
 
 class _MapaTrajetoState extends State<MapaTrajeto> {
   final MapController _controle = MapController();
+  final GlobalKey _resumo = GlobalKey();
 
   /// Se a câmera já foi enquadrada no trajeto.
   ///
@@ -74,7 +78,9 @@ class _MapaTrajetoState extends State<MapaTrajeto> {
                   // volta — senão o anel seria recortado na borda do marcador.
                   width: 56,
                   height: 56,
-                  child: const _Farol(),
+                  child: _ehDeAgora(widget.pontos.last)
+                      ? const _Farol()
+                      : const Center(child: SizedBox.square(dimension: 24, child: _Robo())),
                 ),
               ],
             ),
@@ -82,8 +88,14 @@ class _MapaTrajetoState extends State<MapaTrajeto> {
         ),
         Positioned(
           left: AppSpacing.medium,
+          right: AppSpacing.medium,
           top: AppSpacing.medium,
-          child: _Resumo(pontos: widget.pontos),
+          // O `Align` deixa o cartão do tamanho do texto; o `right` só impede
+          // que ele passe da tela com letra grande.
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: _Resumo(key: _resumo, pontos: widget.pontos),
+          ),
         ),
         Positioned(
           right: AppSpacing.medium,
@@ -113,15 +125,34 @@ class _MapaTrajetoState extends State<MapaTrajeto> {
       _controle.move(caminho.first, 17);
       return;
     }
+    // O trajeto começa abaixo do cartão, com espaço para meio marcador (28). O
+    // cartão é medido porque cresce com a letra do celular; numa tela baixa, a
+    // metade dela é o limite, para sobrar mapa.
+    final cartao = _resumo.currentContext?.size?.height ?? 0;
+    final topo = min(
+      AppSpacing.medium + cartao + 28,
+      _controle.camera.nonRotatedSize.height / 2,
+    );
     _controle.fitCamera(
       CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(caminho),
-        // Margem para os pinos e o cartão de resumo não ficarem em cima da
-        // borda do trajeto.
-        padding: const EdgeInsets.all(48),
+        padding: EdgeInsets.fromLTRB(48, topo, 48, 48),
       ),
     );
   }
+}
+
+/// O anel pulsando diz "ele está aqui agora"; numa posição antiga, mentiria.
+/// Dez minutos, a mesma régua do painel para "parado".
+bool _ehDeAgora(PontoTrajeto ponto) =>
+    Frescor.da(DateTime.now().difference(ponto.instante)) != Frescor.parado;
+
+class _Robo extends StatelessWidget {
+  const _Robo();
+
+  @override
+  Widget build(BuildContext context) =>
+      const _Pino(cor: AppColors.parado, icone: Icons.smart_toy_rounded);
 }
 
 /// O robô na sua última posição, como um farol: o pino fixo no centro e um anel
@@ -198,7 +229,7 @@ class _Pino extends StatelessWidget {
 }
 
 class _Resumo extends StatelessWidget {
-  const _Resumo({required this.pontos});
+  const _Resumo({super.key, required this.pontos});
 
   final List<PontoTrajeto> pontos;
 
@@ -231,6 +262,7 @@ class _Resumo extends StatelessWidget {
           const Text('PERCURSO', style: AppText.sobrancelha),
           const SizedBox(height: 6),
           Row(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
@@ -241,8 +273,10 @@ class _Resumo extends StatelessWidget {
           ),
           const SizedBox(height: 3),
           Text(
-            '${pontos.length} pontos · último às ${_hora(ultimo.instante)}',
-            style: AppText.meta,
+            '${pontos.length} pontos · último: ${horaOuData(ultimo.instante)}',
+            // O mapa claro passa um pouco por baixo do cartão: o tom de `meta`
+            // ficaria abaixo de 4,5:1 aqui.
+            style: AppText.meta.copyWith(color: AppColors.textoFraco),
           ),
         ],
       ),
@@ -250,24 +284,27 @@ class _Resumo extends StatelessWidget {
   }
 }
 
-String _hora(DateTime momento) =>
-    '${momento.hour.toString().padLeft(2, '0')}:${momento.minute.toString().padLeft(2, '0')}';
-
-/// Soma das distâncias entre pontos consecutivos.
+/// Quanto o robô andou, em metros.
 ///
 /// `Distance()` do latlong2 usa a fórmula de Haversine — leva em conta a
 /// curvatura da Terra. Numa volta de campus a diferença para o cálculo plano é
 /// de centímetros, mas usar a certa não custa nada e não vira uma surpresa se
 /// um dia o robô andar quilômetros.
 double _distanciaTotalMetros(List<PontoTrajeto> pontos) {
-  const calculo = Distance();
+  const calculo = Distance(roundResult: false);
+  // Mede de dois em dois metros, e não de ponto em ponto. O GPS manda uma
+  // posição por segundo: a passo lento cada trecho tem centímetros (o padrão do
+  // latlong2 arredondava todos para zero), e parado o ponto treme no lugar e
+  // somaria metros que ninguém andou.
+  const passo = 2.0;
   var total = 0.0;
-  for (var i = 1; i < pontos.length; i++) {
-    total += calculo.as(
-      LengthUnit.Meter,
-      LatLng(pontos[i - 1].lat, pontos[i - 1].lon),
-      LatLng(pontos[i].lat, pontos[i].lon),
-    );
+  var ancora = LatLng(pontos.first.lat, pontos.first.lon);
+  for (final ponto in pontos.skip(1)) {
+    final aqui = LatLng(ponto.lat, ponto.lon);
+    final trecho = calculo.as(LengthUnit.Meter, ancora, aqui);
+    if (trecho < passo) continue;
+    total += trecho;
+    ancora = aqui;
   }
   return total;
 }

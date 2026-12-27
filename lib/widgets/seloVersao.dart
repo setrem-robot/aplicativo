@@ -142,7 +142,7 @@ String _textoDoEstado(EstadoAtualizacao estado) => switch (estado) {
       EstadoAtualizacao.baixando => 'baixando atualização…',
       EstadoAtualizacao.falhou => 'não conseguiu buscar atualização',
       EstadoAtualizacao.indisponivel => 'build sem Shorebird (debug ou flutter run)',
-      EstadoAtualizacao.desconhecido => 'ainda não verificou',
+      EstadoAtualizacao.desconhecido => 'não confirmada com o servidor',
     };
 
 /// A ficha do build: tudo que se pergunta quando alguém diz "não funciona".

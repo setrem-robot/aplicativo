@@ -24,6 +24,7 @@ class FiltroStore extends ChangeNotifier {
   static final FiltroStore instance = FiltroStore._();
 
   static const _chaveFontes = 'filtro_fontes';
+  static const _chaveTodas = 'filtro_todas';
   static const _chavePresets = 'filtro_presets';
   static const _chaveGrandezas = 'filtro_grandezas';
   static const _chaveJanela = 'filtro_janela';
@@ -138,7 +139,10 @@ class FiltroStore extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       // Cada chave é lida por conta própria: um preset corrompido não pode
       // levar junto as fontes e as grandezas que estavam íntegras ao lado.
-      _fontes = _ou(() => _lerFontes(prefs.getStringList(_chaveFontes)), Fonte.todas);
+      _fontes = _ou(
+        () => _lerFontes(prefs.getStringList(_chaveFontes), prefs.getBool(_chaveTodas)),
+        Fonte.todas,
+      );
       _presets = _ou(() => _lerPresets(prefs.getString(_chavePresets)), const []);
       _grandezas = _ou(
         () => _lerGrandezas(prefs.getStringList(_chaveGrandezas)),
@@ -179,12 +183,14 @@ class FiltroStore extends ChangeNotifier {
     Fonte.wifi,
   };
 
-  static Set<Fonte> _lerFontes(List<String>? tipos) {
-    if (tipos == null) return Fonte.todas;
+  /// [todas] diz se a pessoa via todas as fontes ao guardar. Versões antigas não
+  /// gravavam isso, e ali só a lista pode responder.
+  static Set<Fonte> _lerFontes(List<String>? tipos, bool? todas) {
+    if (tipos == null || todas == true) return Fonte.todas;
     final fontes = {for (final t in tipos) if (Fonte.deTipo(t) != null) Fonte.deTipo(t)!};
     // "Todas" guardado por uma versão com menos fontes continua sendo todas:
     // sem isto, quem atualiza o app nunca veria as fontes novas.
-    if (fontes.containsAll(_fontesAte1210)) return Fonte.todas;
+    if (todas == null && fontes.containsAll(_fontesAte1210)) return Fonte.todas;
     return fontes.isEmpty ? Fonte.todas : Set.unmodifiable(fontes);
   }
 
@@ -216,6 +222,7 @@ class FiltroStore extends ChangeNotifier {
   Future<void> _gravar() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_chaveTodas, todasAsFontes);
       await prefs.setStringList(_chaveFontes, [for (final f in _fontes) f.tipo]);
       await prefs.setString(_chavePresets, jsonEncode([for (final p in _presets) p.toJson()]));
       await prefs.setStringList(_chaveGrandezas, [for (final g in _grandezas) g.id]);
