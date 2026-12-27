@@ -73,47 +73,46 @@ class TelemetryApi {
     _carregado = true;
   }
 
-  /// Grava endereço e token. `token` nulo ou vazio mantém o que já está lá.
+  /// Confere se o endereço responde e se o token serve, e só então grava.
   ///
-  /// Manter é o que permite corrigir só o endereço sem redigitar 64 caracteres
-  /// — e é por isso que a tela de ajustes nunca precisa exibir o token de
-  /// volta, deixando-o à vista de quem estiver por perto.
+  /// A ordem importa: gravar antes trocaria um endereço que funcionava por um
+  /// digitado errado, e o app passaria a falar com ele. Se o teste falha, lança
+  /// [ErroApi] e o que estava gravado continua valendo.
+  ///
+  /// `token` nulo ou vazio mantém o que já está lá. É o que permite corrigir só
+  /// o endereço sem redigitar 64 caracteres — e é por isso que a tela de ajustes
+  /// nunca precisa exibir o token de volta, deixando-o à vista de quem estiver
+  /// por perto.
   ///
   /// O token fica em `SharedPreferences`, que **não é cofre**: num celular com
   /// root ou num backup do aparelho, ele é legível. É aceitável aqui porque o
   /// token só dá acesso de leitura à telemetria de um robô de projeto escolar —
   /// não a dinheiro, nem a dado de pessoa. Se um dia der acesso a mais que
   /// isso, o lugar certo passa a ser `flutter_secure_storage`.
-  Future<void> salvar({required String url, String? token}) async {
+  Future<String> testarESalvar({required String url, String? token}) async {
     await carregar();
     // Barra no fim quebraria os caminhos montados abaixo, e o erro apareceria
     // como 404 — que parece problema no servidor, não de digitação.
-    _url = url.trim().replaceAll(RegExp(r'/+$'), '');
-    final novo = token?.trim() ?? '';
-    if (novo.isNotEmpty) _token = novo;
+    final novaUrl = url.trim().replaceAll(RegExp(r'/+$'), '');
+    final digitado = token?.trim() ?? '';
+    final novoToken = digitado.isEmpty ? _token : digitado;
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_chaveUrl, _url);
-    await prefs.setString(_chaveToken, _token);
-  }
-
-  // -- consultas -----------------------------------------------------------
-
-  /// Confere se o endereço responde e se o token serve.
-  ///
-  /// Existe para a tela de ajustes poder dizer "funcionou" antes de a pessoa
-  /// sair dela. Descobrir o endereço errado só na tela do mapa, como uma lista
-  /// vazia, é o tipo de silêncio que faz alguém procurar o problema no lugar
-  /// errado.
-  Future<String> testar() async {
-    final saude = await _pegar('/saude', autenticado: false);
+    final saude = await _pegar('/saude', autenticado: false, url: novaUrl);
     if (saude['banco'] != true) {
       throw const ErroApi('a API respondeu, mas não está falando com o banco');
     }
     // `/saude` não exige token; esta segunda chamada é quem prova que ele vale.
-    await _pegar('/v1/estado');
+    await _pegar('/v1/estado', url: novaUrl, token: novoToken);
+
+    _url = novaUrl;
+    _token = novoToken;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_chaveUrl, _url);
+    await prefs.setString(_chaveToken, _token);
     return 'API respondendo e token aceito';
   }
+
+  // -- consultas -----------------------------------------------------------
 
   Future<EstadoRobo> estado() async {
     return EstadoRobo.fromJson(await _pegar('/v1/estado'));
@@ -225,13 +224,18 @@ class TelemetryApi {
     return 'não consegui alcançar a API — confira o endereço e a internet';
   }
 
+  /// [url] e [token] trocam os gravados neste pedido só, para testar antes de
+  /// gravar.
   Future<Map<String, dynamic>> _pegar(
     String caminho, {
     Map<String, String>? parametros,
     bool autenticado = true,
+    String? url,
+    String? token,
   }) async {
     await carregar();
-    if (_url.isEmpty) {
+    final base = url ?? _url;
+    if (base.isEmpty) {
       throw const ErroApi(
         'endereço da API não configurado — abra os ajustes e informe',
         podeTentarDeNovo: false,
@@ -244,10 +248,10 @@ class TelemetryApi {
     // do Dart em vez da frase que diz onde está o erro.
     final Uri uri;
     try {
-      uri = Uri.parse('$_url$caminho').replace(queryParameters: parametros);
+      uri = Uri.parse('$base$caminho').replace(queryParameters: parametros);
     } on FormatException {
       throw ErroApi(
-        'o endereço "$_url" não é um endereço válido — confira nos ajustes',
+        'o endereço "$base" não é um endereço válido — confira nos ajustes',
         podeTentarDeNovo: false,
       );
     }
@@ -256,7 +260,7 @@ class TelemetryApi {
     try {
       resposta = await _http
           .get(uri, headers: {
-            if (autenticado) 'Authorization': 'Bearer $_token',
+            if (autenticado) 'Authorization': 'Bearer ${token ?? _token}',
             'Accept': 'application/json',
           })
           // Sem teto, um celular numa rede ruim fica com a tela girando para

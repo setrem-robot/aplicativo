@@ -48,23 +48,23 @@ class _AjustesApiScreenState extends State<AjustesApiScreen> {
     super.dispose();
   }
 
-  Future<void> _salvarETestar() async {
+  Future<void> _testarESalvar() async {
     setState(() {
       _testando = true;
       _resultado = null;
     });
 
-    final api = TelemetryApi.instance;
-    // Campo de token vazio mantém o que já estava gravado (ver `salvar`).
-    await api.salvar(url: _url.text, token: _token.text);
-
     String mensagem;
     bool ok;
     try {
-      mensagem = await api.testar();
+      // Campo de token vazio mantém o que já estava gravado.
+      mensagem = await TelemetryApi.instance.testarESalvar(
+        url: _url.text,
+        token: _token.text,
+      );
       ok = true;
     } on ErroApi catch (erro) {
-      mensagem = erro.mensagem;
+      mensagem = '${erro.mensagem}. Nada foi gravado.';
       ok = false;
     }
 
@@ -135,7 +135,7 @@ class _AjustesApiScreenState extends State<AjustesApiScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: _testando ? null : _salvarETestar,
+                    onPressed: _testando ? null : _testarESalvar,
                     icon: _testando
                         ? const SizedBox(
                             width: 16,
@@ -143,7 +143,7 @@ class _AjustesApiScreenState extends State<AjustesApiScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.check_rounded),
-                    label: Text(_testando ? 'Testando…' : 'Salvar e testar'),
+                    label: Text(_testando ? 'Testando…' : 'Testar e salvar'),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: AppColors.onBrand,
