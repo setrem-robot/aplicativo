@@ -54,6 +54,9 @@ class _ConnectScreenState extends State<ConnectScreen>
   StreamSubscription<List<ScanResult>>? _scanSub;
   List<ScanResult> _results = const [];
   bool _isScanning = false;
+
+  /// Marca o fim da busca em andamento.
+  Timer? _fimDaBusca;
   String? _connectingId;
 
   /// Por que a busca nem comecou. `null` = ela pode rodar.
@@ -78,6 +81,7 @@ class _ConnectScreenState extends State<ConnectScreen>
   @override
   void dispose() {
     _enterController.dispose();
+    _fimDaBusca?.cancel();
     _scanSub?.cancel();
     _robot.stopScan();
     super.dispose();
@@ -145,7 +149,9 @@ class _ConnectScreenState extends State<ConnectScreen>
       setState(() => _results = results);
     });
 
-    Future.delayed(const Duration(seconds: 8), () {
+    // Um timer so: o de uma busca anterior encerraria esta antes da hora.
+    _fimDaBusca?.cancel();
+    _fimDaBusca = Timer(const Duration(seconds: 8), () {
       if (mounted) setState(() => _isScanning = false);
     });
   }
@@ -159,10 +165,12 @@ class _ConnectScreenState extends State<ConnectScreen>
     setState(() => _connectingId = null);
 
     if (connected) {
-      Navigator.push(
+      await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const ControlScreen()),
+        MaterialPageRoute<void>(builder: (_) => const ControlScreen()),
       );
+      // A lista e de antes do controle: o robo pode ter saido de perto.
+      if (mounted) await _setUpAndScan();
     } else {
       _showError(_robot.lastError ?? 'Falha ao conectar. Tente novamente.');
     }

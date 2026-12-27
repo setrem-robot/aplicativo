@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus_platform_interface/flutter_blue_plus_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:robot_controller/screens/connectScreen.dart';
+import 'package:robot_controller/screens/controlScreen.dart';
 import 'package:robot_controller/services/robotConnection.dart';
 import 'package:robot_controller/widgets/deviceTile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -222,6 +223,27 @@ void main() {
 
     await abrir(tester, achados: 1, tela: const Size(360, 640));
     expect(tester.getRect(find.byType(DeviceTile)).bottom, lessThanOrEqualTo(640));
+    await fechar(tester);
+  });
+
+  testWidgets('voltar do controle busca de novo, sem o robô que saiu', (tester) async {
+    await abrir(tester, achados: 1);
+    await tester.tap(find.text('Atlas 1'));
+    await passar(tester, const Duration(seconds: 2));
+    expect(find.byType(ControlScreen), findsOneWidget);
+
+    radio.achados = 0;
+    await tester.binding.handlePopRoute();
+    await passar(tester, const Duration(seconds: 2));
+    expect(find.byType(ControlScreen), findsNothing);
+    expect(radio.buscas, 2);
+    expect(find.text('Atlas 1'), findsNothing);
+
+    // O fim da primeira busca nao encerra esta antes da hora.
+    await passar(tester, const Duration(seconds: 5));
+    expect(find.text('Nenhum robô encontrado'), findsNothing);
+    await passar(tester, const Duration(seconds: 2));
+    expect(find.text('Nenhum robô encontrado'), findsOneWidget);
     await fechar(tester);
   });
 }
