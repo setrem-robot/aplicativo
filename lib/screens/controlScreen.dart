@@ -175,57 +175,87 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final connected = robot.isConnected;
+    final reconectando = robot.status == ConnectionStatus.connecting;
+    final motivo = robot.lastError;
     final isMoving = connected && robot.lastCommand != RobotCommand.stop;
 
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          IconBadge(
-            icon: connected ? Icons.sports_esports : Icons.link_off,
-            size: 40,
-            color: connected ? AppColors.primary : Colors.redAccent,
+          Row(
+            children: [
+              IconBadge(
+                icon: connected ? Icons.sports_esports : Icons.link_off,
+                size: 40,
+                color: connected ? AppColors.primary : Colors.redAccent,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Na queda, o motivo embaixo ocupa o lugar deste rotulo: a tela
+                    // nao tem altura sobrando em celular pequeno.
+                    if (connected) ...[
+                      const Text(
+                        'STATUS ATUAL',
+                        style: TextStyle(
+                          color: Colors.white38,
+                          fontSize: 10,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                    ],
+                    // O rotulo muda a cada toque na cruz. Trocar o texto seco
+                    // fazia a linha "piscar"; com o switcher ele se dissolve.
+                    AnimatedSwitcher(
+                      duration: AppDurations.press,
+                      child: Text(
+                        connected
+                            ? robot.lastCommand.label
+                            : reconectando
+                                ? 'RECONECTANDO…'
+                                : 'CONEXÃO PERDIDA',
+                        // A key e o proprio texto: sem ela o switcher acha que e
+                        // o mesmo widget e nao anima a troca.
+                        key: ValueKey(
+                          connected ? robot.lastCommand : robot.status,
+                        ),
+                        style: TextStyle(
+                          color: reconectando
+                              ? AppColors.atencao
+                              : !connected
+                              ? Colors.redAccent
+                              : isMoving
+                                  ? AppColors.primary
+                                  : Colors.white54,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                    if (!connected && motivo != null)
+                      Text(
+                        motivo,
+                        style: const TextStyle(color: AppColors.textoFraco, fontSize: 12),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'STATUS ATUAL',
-                  style: TextStyle(
-                    color: Colors.white38,
-                    fontSize: 10,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                // O rotulo muda a cada toque na cruz. Trocar o texto seco
-                // fazia a linha "piscar"; com o switcher ele se dissolve.
-                AnimatedSwitcher(
-                  duration: AppDurations.press,
-                  child: Text(
-                    connected ? robot.lastCommand.label : 'CONEXÃO PERDIDA',
-                    // A key e o proprio texto: sem ela o switcher acha que e
-                    // o mesmo widget e nao anima a troca.
-                    key: ValueKey(
-                      connected ? robot.lastCommand : 'perdida',
-                    ),
-                    style: TextStyle(
-                      color: !connected
-                          ? Colors.redAccent
-                          : isMoving
-                              ? AppColors.primary
-                              : Colors.white54,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
-              ],
+          // Embaixo, e nao ao lado: com letra grande o titulo nao caberia.
+          // Sem motivo foi a pessoa que saiu, e a tela ja esta fechando.
+          if (!connected && !reconectando && motivo != null)
+            TextButton(
+              onPressed: robot.reconectar,
+              style: TextButton.styleFrom(foregroundColor: AppColors.primary),
+              child: const Text('Reconectar'),
             ),
-          ),
         ],
       ),
     );

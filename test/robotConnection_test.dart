@@ -436,6 +436,94 @@ void main() {
     expect(outro.rx.comandos, isEmpty);
   });
 
+  testWidgets('sair no meio da reconexao larga a tentativa e fecha o link', (
+    tester,
+  ) async {
+    await conexao.connect(robo);
+    robo.cair();
+    await tester.pump();
+    final fim = robo.tx.prenderAssinatura = Completer<void>();
+    bool? voltou;
+    unawaited(conexao.reconectar().then((ok) => voltou = ok));
+    await tester.pump();
+    await conexao.disconnect();
+
+    // Outro robo entra enquanto a tentativa velha ainda nao terminou.
+    final outro = _Robo();
+    await conexao.connect(outro);
+    fim.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(voltou, isFalse);
+    expect(robo.desconexoes, greaterThan(1), reason: 'a queda e a tentativa largada');
+    expect(conexao.isConnected, isTrue);
+    expect(conexao.lastError, isNull);
+    unawaited(conexao.send(RobotCommand.left));
+    await tester.pump();
+    expect(outro.rx.comandos, 'L');
+    expect(robo.rx.comandos, isNot(contains('L')));
+    await conexao.disconnect();
+  });
+
+  testWidgets('a tentativa largada nao vale nem com outra ainda em curso', (tester) async {
+    final fim = robo.tx.prenderAssinatura = Completer<void>();
+    final primeira = conexao.connect(robo);
+    await tester.pump();
+    final outro = _Robo();
+    final fimOutro = outro.tx.prenderAssinatura = Completer<void>();
+    final segunda = conexao.connect(outro);
+    await tester.pump();
+
+    fim.complete();
+    expect(await primeira, isFalse);
+    expect(conexao.isConnected, isFalse, reason: 'a segunda ainda nao terminou');
+    fimOutro.complete();
+    expect(await segunda, isTrue);
+    unawaited(conexao.send(RobotCommand.left));
+    await tester.pump();
+    expect(outro.rx.comandos, 'L');
+    expect(robo.rx.comandos, isEmpty);
+    await conexao.disconnect();
+  });
+
+  testWidgets('a queda mostra o motivo; reconectar volta parado, mesmo com o dedo no botao', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await conexao.connect(robo);
+    await tester.pumpWidget(const MaterialApp(home: ControlScreen()));
+    expect(find.text('Reconectar'), findsNothing);
+
+    final dedo = await tester.startGesture(
+      tester.getCenter(find.byIcon(RobotCommand.forward.icon).first),
+    );
+    await tester.pump();
+    robo.cair();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('O robô encerrou a conexão.'), findsOneWidget);
+
+    // Sozinho o app nao volta.
+    await tester.pump(const Duration(minutes: 1));
+    expect(conexao.isConnected, isFalse);
+
+    final antes = robo.rx.comandos;
+    await tester.tap(find.text('Reconectar'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(conexao.isConnected, isTrue);
+    expect(find.text('Reconectar'), findsNothing);
+    await tester.pump(passo * 5);
+    expect(robo.rx.comandos, antes, reason: 'ninguem apertou de novo');
+
+    await dedo.up();
+    await tester.pump(passo * 5);
+    expect(robo.rx.comandos.substring(antes.length), isNot(contains('F')));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final (nome, sair) in <(String, Future<void> Function(WidgetTester))>[
     ('voltar do Android', (t) => t.binding.handlePopRoute()),
     ('botao da tela', (t) => t.tap(find.byIcon(Icons.bluetooth_disabled))),
