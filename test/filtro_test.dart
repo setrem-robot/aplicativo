@@ -135,6 +135,22 @@ void main() {
       expect(filtro.fonteMarcada(Fonte.ia), isTrue);
     });
 
+    test('escolher só as cinco fontes antigas continua valendo ao reabrir', () async {
+      final filtro = FiltroStore.instance;
+      await _lerDeNovo(filtro);
+      filtro.alternarFonte(Fonte.escuta);
+      filtro.alternarFonte(Fonte.ia);
+      await pumpEventQueue();
+
+      await _lerDeNovo(filtro);
+      expect(filtro.fontes, Fonte.values.toSet().difference({Fonte.escuta, Fonte.ia}));
+
+      filtro.todasFontes();
+      await pumpEventQueue();
+      await _lerDeNovo(filtro);
+      expect(filtro.todasAsFontes, isTrue);
+    });
+
     test('valor guardado que não faz mais sentido vira o padrão', () async {
       SharedPreferences.setMockInitialValues({
         'filtro_fontes': ['lidar'],
