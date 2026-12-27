@@ -88,6 +88,12 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final connected = robot.isConnected;
+    // As mesmas palavras e cores do [_StatusCard], logo abaixo.
+    final (estado, cor) = switch (robot.status) {
+      ConnectionStatus.connected => ('Conectado', AppColors.success),
+      ConnectionStatus.connecting => ('Reconectando…', AppColors.atencao),
+      ConnectionStatus.disconnected => ('Desconectado', Colors.redAccent),
+    };
 
     return Row(
       children: [
@@ -117,23 +123,28 @@ class _TopBar extends StatelessWidget {
               ),
               Row(
                 children: [
-                  _StatusDot(connected: connected),
+                  _StatusDot(connected: connected, cor: cor),
                   const SizedBox(width: 5),
                   // AnimatedDefaultTextStyle: a cor viaja de ciano a vermelho
                   // quando a conexao cai, em vez de trocar num quadro so.
-                  AnimatedDefaultTextStyle(
-                    duration: AppDurations.swap,
-                    style: TextStyle(
-                      color: connected ? AppColors.success : Colors.red,
-                      fontSize: 12,
+                  // Com letra grande ele encolhe, em vez de passar por baixo do
+                  // botao de rota.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedDefaultTextStyle(
+                        duration: AppDurations.swap,
+                        style: TextStyle(color: cor, fontSize: 12),
+                        child: Text(estado),
+                      ),
                     ),
-                    child: Text(connected ? 'Conectado' : 'Desconectado'),
                   ),
                 ],
               ),
             ],
           ),
         ),
+        const SizedBox(width: AppSpacing.small),
         AppCard(
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const RotaSeguraScreen()),
@@ -329,14 +340,19 @@ class _RotuloIa extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedDefaultTextStyle(
-      duration: AppDurations.swap,
-      style: TextStyle(
-        color: ativo ? AppColors.primary : Colors.white38,
-        fontSize: 12,
-        fontWeight: ativo ? FontWeight.w700 : FontWeight.w500,
+    return Flexible(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: AnimatedDefaultTextStyle(
+          duration: AppDurations.swap,
+          style: TextStyle(
+            color: ativo ? AppColors.primary : Colors.white38,
+            fontSize: 12,
+            fontWeight: ativo ? FontWeight.w700 : FontWeight.w500,
+          ),
+          child: Text(texto),
+        ),
       ),
-      child: Text(texto),
     );
   }
 }
@@ -388,13 +404,14 @@ class _CommandLegend extends StatelessWidget {
 
 /// O pontinho ao lado de "Conectado".
 ///
-/// Quando conectado ele respira devagar; caido, fica parado em vermelho. Um
+/// Quando conectado ele respira devagar; caido, fica parado. Um
 /// ponto que pulsa diz "o link esta vivo agora" -- um ponto ciano parado
 /// poderia ser so uma tela congelada.
 class _StatusDot extends StatefulWidget {
-  const _StatusDot({required this.connected});
+  const _StatusDot({required this.connected, required this.cor});
 
   final bool connected;
+  final Color cor;
 
   @override
   State<_StatusDot> createState() => _StatusDotState();
@@ -434,7 +451,7 @@ class _StatusDotState extends State<_StatusDot>
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.connected ? AppColors.success : Colors.red;
+    final color = widget.cor;
 
     return AnimatedBuilder(
       animation: _controller,

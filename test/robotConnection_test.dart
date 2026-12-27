@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:robot_controller/models/robotCommand.dart';
 import 'package:robot_controller/screens/controlScreen.dart';
 import 'package:robot_controller/services/robotConnection.dart';
+import 'package:robot_controller/widgets/appCard.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Um robo de mentira, do tamanho do que o [RobotConnection] usa.
@@ -119,7 +122,10 @@ class _Robo extends Fake implements BluetoothDevice {
     Duration timeout = const Duration(seconds: 35),
     int? mtu = 512,
     bool autoConnect = false,
-  }) async {}
+  }) async => prenderConexao?.future;
+
+  /// Quando existe, `connect` so termina junto com ele.
+  Completer<void>? prenderConexao;
 
   @override
   Future<List<BluetoothService>> discoverServices({
@@ -151,6 +157,18 @@ class _Robo extends Fake implements BluetoothDevice {
 void main() {
   final conexao = RobotConnection.instance;
   late _Robo robo;
+
+  // A fonte de teste e bem mais larga que a do celular e quebraria linhas que
+  // la nao quebram.
+  setUpAll(() async {
+    final pasta = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
+    final roboto = FontLoader('Roboto');
+    for (final peso in ['Regular', 'Medium', 'Bold', 'Black']) {
+      final bytes = File('$pasta/Roboto-$peso.ttf').readAsBytesSync();
+      roboto.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await roboto.load();
+  });
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -569,4 +587,57 @@ void main() {
       expect(robo.rx.comandos, robo.comandosAoFechar);
     });
   }
+
+  /// O celular pequeno de verdade: 360x640, com as barras do Android por cima.
+  void celularPequeno(WidgetTester tester, double letra) {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = letra;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  Future<void> assentar(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('o estado no topo cabe com letra grande e diz o mesmo que o cartao', (
+    tester,
+  ) async {
+    celularPequeno(tester, 1.3);
+    await conexao.connect(robo);
+    await tester.pumpWidget(const MaterialApp(home: ControlScreen()));
+
+    void cabe(String estado) {
+      final rota = find.ancestor(
+        of: find.byIcon(Icons.route_rounded),
+        matching: find.byType(AppCard),
+      );
+      expect(
+        tester.getRect(find.text(estado)).right,
+        lessThanOrEqualTo(tester.getRect(rota).left - 8),
+        reason: estado,
+      );
+    }
+
+    cabe('Conectado');
+    robo.cair();
+    await assentar(tester);
+    cabe('Desconectado');
+    expect(find.text('CONEXÃO PERDIDA'), findsOneWidget);
+
+    robo.prenderConexao = Completer<void>();
+    await tester.tap(find.text('Reconectar'));
+    await assentar(tester);
+    expect(find.text('RECONECTANDO…'), findsOneWidget);
+    expect(find.text('Desconectado'), findsNothing);
+    cabe('Reconectando…');
+
+    robo.prenderConexao!.complete();
+    await assentar(tester);
+    cabe('Conectado');
+    await tester.pumpWidget(const SizedBox());
+  });
 }
