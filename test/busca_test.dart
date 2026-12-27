@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_blue_plus_platform_interface/flutter_blue_plus_platform_
 import 'package:flutter_test/flutter_test.dart';
 import 'package:robot_controller/screens/connectScreen.dart';
 import 'package:robot_controller/services/robotConnection.dart';
+import 'package:robot_controller/widgets/deviceTile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Um celular com o Bluetooth ligado, que encontra [achados] robos por busca.
@@ -204,6 +206,22 @@ void main() {
       expect(find.text('Atlas $i'), findsOneWidget);
     }
     expect(find.text('Nenhum robô encontrado'), findsNothing);
+    await fechar(tester);
+  });
+
+  testWidgets('em 360x640 o primeiro robô aparece inteiro sem rolar', (tester) async {
+    // A fonte de teste e bem mais larga que a do celular e quebraria linhas que
+    // la nao quebram.
+    final pasta = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
+    final roboto = FontLoader('Roboto');
+    for (final peso in ['Regular', 'Medium', 'Bold', 'Black']) {
+      final bytes = File('$pasta/Roboto-$peso.ttf').readAsBytesSync();
+      roboto.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await roboto.load();
+
+    await abrir(tester, achados: 1, tela: const Size(360, 640));
+    expect(tester.getRect(find.byType(DeviceTile)).bottom, lessThanOrEqualTo(640));
     await fechar(tester);
   });
 }

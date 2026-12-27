@@ -218,24 +218,33 @@ class _ConnectScreenState extends State<ConnectScreen>
   }
 
   Widget _buildTopo() {
+    // Em tela baixa o radar e as folgas encolhem, para o primeiro robo caber
+    // sem rolar.
+    final baixa = MediaQuery.sizeOf(context).height < 700;
+    final folga = baixa ? 12.0 : 36.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 20),
+        SizedBox(height: baixa ? 0 : 20),
         // Os quatro blocos entram em sequencia, de cima para baixo. O olho
         // segue a ordem em vez de receber a tela pronta de uma vez -- e o que
         // faz a abertura parecer calma.
         _entrance(order: 0, child: _buildHeader()),
-        const SizedBox(height: 24),
+        SizedBox(height: baixa ? 16 : 24),
         // A faixa de atualização: some sozinha quando não há o que dizer,
         // então não custa espaço no caso comum.
         FaixaAtualizacao(servico: AtualizacaoService.instance),
         // Antes do radar de proposito: ver os dados nao depende de conectar,
         // entao o atalho nao deve ficar atras do que so serve para conectar.
         _entrance(order: 1, child: _buildDadosButton()),
-        const SizedBox(height: 36),
-        _entrance(order: 2, child: Center(child: _buildRadar())),
-        const SizedBox(height: 36),
+        SizedBox(height: folga),
+        _entrance(
+          order: 2,
+          child: Center(
+            child: RadarPulse(isScanning: _isScanning, size: baixa ? 64 : 108),
+          ),
+        ),
+        SizedBox(height: folga),
       ],
     );
   }
@@ -342,8 +351,6 @@ class _ConnectScreenState extends State<ConnectScreen>
       ),
     );
   }
-
-  Widget _buildRadar() => RadarPulse(isScanning: _isScanning);
 
   Widget _buildDeviceList() {
     return Column(
