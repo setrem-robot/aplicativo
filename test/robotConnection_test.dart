@@ -327,10 +327,21 @@ void main() {
     expect(conexao.isConnected, isFalse, reason: 'a tela nao espera o radio');
 
     await tester.pump(const Duration(milliseconds: 299));
-    expect(robo.desconexoes, 0);
+    final aos299 = robo.desconexoes;
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump();
-    expect(robo.desconexoes, 1);
+    final aos300 = robo.desconexoes;
+
+    // Solta o radio antes de conferir: preso, travaria os testes seguintes em
+    // vez de deixar este falhar.
+    robo.rx.segurar = false;
+    while (robo.rx.esperando > 0) {
+      robo.rx.concluir();
+    }
+    await tester.pump();
+    await tester.pump();
+    expect(aos299, 0);
+    expect(aos300, 1);
   });
 
   testWidgets('STOP que falha na saida nao impede fechar o link', (
