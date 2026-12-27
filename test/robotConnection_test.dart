@@ -10,6 +10,7 @@ import 'package:robot_controller/models/robotCommand.dart';
 import 'package:robot_controller/screens/controlScreen.dart';
 import 'package:robot_controller/services/robotConnection.dart';
 import 'package:robot_controller/widgets/appCard.dart';
+import 'package:robot_controller/widgets/directionPad.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Um robo de mentira, do tamanho do que o [RobotConnection] usa.
@@ -640,4 +641,47 @@ void main() {
     cabe('Conectado');
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final letra in [1.0, 1.3]) {
+    testWidgets('em 360x640 com letra $letra a cruz tem botoes de 48 px e nada e cortado', (
+      tester,
+    ) async {
+      celularPequeno(tester, letra);
+
+      void conferir(String estado) {
+        final cruz = find.byType(DirectionPad);
+        // As quatro direcoes e o STOP.
+        final botoes = find.descendant(of: cruz, matching: find.byType(AnimatedContainer));
+        expect(botoes, findsNWidgets(5));
+        for (var i = 0; i < 5; i++) {
+          final lado = tester.getRect(botoes.at(i)).shortestSide;
+          expect(lado, greaterThanOrEqualTo(48), reason: estado);
+        }
+        final area = tester.getRect(cruz);
+        final cartaoIa = find.ancestor(of: find.byType(Switch), matching: find.byType(AppCard));
+        expect(area.top - tester.getRect(cartaoIa).bottom, greaterThanOrEqualTo(8), reason: estado);
+        expect(640 - 48 - area.bottom, greaterThanOrEqualTo(8), reason: estado);
+        expect(find.text('ESQUERDA'), findsNothing, reason: 'a legenda da lugar a cruz');
+      }
+
+      await conexao.connect(robo);
+      await tester.pumpWidget(const MaterialApp(home: ControlScreen()));
+      conferir('conectado');
+
+      robo.cair();
+      await assentar(tester);
+      conferir('em queda');
+
+      robo.prenderConexao = Completer<void>();
+      await tester.tap(find.text('Reconectar'));
+      await assentar(tester);
+      conferir('reconectando');
+
+      robo.prenderConexao!.completeError(Exception('fora de alcance'));
+      await assentar(tester);
+      expect(find.textContaining('Falha ao conectar'), findsOneWidget);
+      conferir('falha ao reconectar');
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 }

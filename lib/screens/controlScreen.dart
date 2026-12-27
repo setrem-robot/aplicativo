@@ -21,6 +21,11 @@ class ControlScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final robot = RobotConnection.instance;
+    // Em tela baixa a legenda sai e as folgas encolhem: a altura vai para a
+    // cruz, que precisa de botoes de pelo menos 48 px. As barras do Android ja
+    // estao descontadas.
+    final tela = MediaQuery.of(context);
+    final baixa = tela.size.height - tela.padding.vertical < 720;
 
     return ListenableBuilder(
       listenable: robot,
@@ -38,34 +43,42 @@ class ControlScreen extends StatelessWidget {
                 const BrandGlow(alignment: Alignment(0, 0.35)),
                 SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
+                    padding: EdgeInsets.symmetric(
                       horizontal: AppSpacing.large,
-                      vertical: 20,
+                      vertical: baixa ? AppSpacing.small : 20,
                     ),
                     child: Column(
                       children: [
                         _TopBar(robot: robot),
-                        const SizedBox(height: 20),
+                        SizedBox(height: baixa ? 12 : 20),
                         _StatusCard(robot: robot),
-                        const SizedBox(height: 14),
+                        SizedBox(height: baixa ? 8 : 14),
                         _IaSwitchCard(robot: robot),
                         // Em celular baixo a cruz encolhe: sem isto a re ficava
                         // cortada embaixo. Rolar nao serve, porque o dedo que
                         // segura um botao arrastaria a tela.
                         Expanded(
-                          child: Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: DirectionPad(
-                                enabled: robot.isConnected,
-                                onPress: robot.send,
-                                onRelease: () => robot.send(RobotCommand.stop),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.small,
+                            ),
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: DirectionPad(
+                                  enabled: robot.isConnected,
+                                  onPress: robot.send,
+                                  onRelease: () =>
+                                      robot.send(RobotCommand.stop),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                        const _CommandLegend(),
-                        const SizedBox(height: AppSpacing.medium),
+                        if (!baixa) ...[
+                          const _CommandLegend(),
+                          const SizedBox(height: AppSpacing.medium),
+                        ],
                       ],
                     ),
                   ),
@@ -222,30 +235,34 @@ class _StatusCard extends StatelessWidget {
                     ],
                     // O rotulo muda a cada toque na cruz. Trocar o texto seco
                     // fazia a linha "piscar"; com o switcher ele se dissolve.
-                    AnimatedSwitcher(
-                      duration: AppDurations.press,
-                      child: Text(
-                        connected
-                            ? robot.lastCommand.label
-                            : reconectando
-                                ? 'RECONECTANDO…'
-                                : 'CONEXÃO PERDIDA',
-                        // A key e o proprio texto: sem ela o switcher acha que e
-                        // o mesmo widget e nao anima a troca.
-                        key: ValueKey(
-                          connected ? robot.lastCommand : robot.status,
-                        ),
-                        style: TextStyle(
-                          color: reconectando
-                              ? AppColors.atencao
-                              : !connected
-                              ? Colors.redAccent
-                              : isMoving
-                                  ? AppColors.primary
-                                  : Colors.white54,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1,
+                    // Numa linha so: a segunda tiraria altura da cruz.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedSwitcher(
+                        duration: AppDurations.press,
+                        child: Text(
+                          connected
+                              ? robot.lastCommand.label
+                              : reconectando
+                                  ? 'RECONECTANDO…'
+                                  : 'CONEXÃO PERDIDA',
+                          // A key e o proprio texto: sem ela o switcher acha que e
+                          // o mesmo widget e nao anima a troca.
+                          key: ValueKey(
+                            connected ? robot.lastCommand : robot.status,
+                          ),
+                          style: TextStyle(
+                            color: reconectando
+                                ? AppColors.atencao
+                                : !connected
+                                ? Colors.redAccent
+                                : isMoving
+                                    ? AppColors.primary
+                                    : Colors.white54,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1,
+                          ),
                         ),
                       ),
                     ),
@@ -387,11 +404,12 @@ class _CommandLegend extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(
-                  command.label,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white24, fontSize: 9),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    command.label,
+                    style: const TextStyle(color: Colors.white24, fontSize: 9),
+                  ),
                 ),
               ],
             ),
